@@ -2,7 +2,7 @@
 name = "slipcase-desktop"
 description = "Open a Slipcase container, read its flyleaf, and hand the content file to the application the system has registered for it"
 publish = false
-homepage = "https://excelano.com/slipcase/"
+homepage = "https://excelano.com/slipcase-desktop/"
 readme = "README.md"
 version = "0.3.0"
 edition = "2021"

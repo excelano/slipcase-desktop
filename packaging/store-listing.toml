@@ -62,7 +62,7 @@ The .slpc file type association is registered so a downloaded container opens wi
 """
 
 [locales."de-de"]
-website = "https://excelano.com/slipcase/"
+website = "https://excelano.com/slipcase-desktop/"
 support = "https://excelano.com/support/?app=Slipcase&channel=Mac%20App%20Store"
 privacy = "https://excelano.com/legal/#slipcase"
 description = """
@@ -182,7 +182,7 @@ keywords = [
 ]
 
 [locales."en-us"]
-website = "https://excelano.com/slipcase/"
+website = "https://excelano.com/slipcase-desktop/"
 support = "https://excelano.com/support/?app=Slipcase&channel=Mac%20App%20Store"
 privacy = "https://excelano.com/legal/#slipcase"
 description = """

@@ -18,7 +18,7 @@ A Rust toolchain is all it needs. Nothing in the dependency tree compiles C.
 
 ## Install
 
-`https://excelano.com/slipcase/` is the product page for every platform. What
+`https://excelano.com/slipcase-desktop/` is the product page for every platform. What
 follows is the from-source route, which is what this repository is for.
 
 From a clone, `cargo build --release` builds the binary on any platform with a

@@ -5,7 +5,7 @@ Maintainer: David M. Anderson <david.anderson@excelano.com>
 Installed-Size: @SIZE@
 Section: utils
 Priority: optional
-Homepage: https://excelano.com/slipcase/
+Homepage: https://excelano.com/slipcase-desktop/
 Depends: libc6, libgcc-s1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libegl1, libvulkan1 | libgl1, libx11-6, libx11-xcb1, libxi6, libxcursor1, libxrandr2, slipcase-common, desktop-file-utils, hicolor-icon-theme
 Description: Viewer and flyleaf editor for Slipcase containers
  Opens a .slpc container, shows its flyleaf as an editable tree, and hands
