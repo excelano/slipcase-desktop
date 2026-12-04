@@ -15,9 +15,9 @@ run `uninstall.ps1` first.** With both registered Windows chooses neither and
 puts up its *how do you want to open this file* picker, so a package installed
 over a live script installation turns a working association into a prompt. Worse
 if the files are deleted by hand instead: a `UserChoice` left pointing at a
-`ProgID` whose executable is gone kills the extension outright — *Application not
+`ProgID` whose executable is gone kills the extension outright: *Application not
 found*, the package ignored, and no picker offering a way out. `uninstall.ps1`
-removes that key, which is the whole reason it is the thing to run.
+removes that key, which is why it is the thing to run.
 
 Neither state is repairable from inside a package: an MSIX runs no code at
 install time, and one running later cannot write the key back, because a
@@ -41,7 +41,7 @@ package's registry writes are virtualized.
 The lightest thing that registers an extension properly and uninstalls cleanly,
 which is what the application needs: one executable, one icon, and no runtime
 files of its own. MSI through WiX, Inno Setup, and NSIS are all
-rejected for the same reason — each needs a toolchain that is not on a
+rejected for the same reason: each needs a toolchain that is not on a
 stock Windows and not in this repository's build, to produce a package that
 would do what forty lines of registry writes do. `packaging/linux` is a pair of
 shell scripts for the same reason, and these two are its counterpart, argument
@@ -87,7 +87,7 @@ remedy, which is why the top of this file says so.
 
 In any check of a packaged install, `AssocQueryString` answers `ERROR_NO_APPLICATION_ASSOCIATED` for the executable and the command
 line of a packaged handler while still returning its friendly names, because
-there is no command line — activation goes through the app model. That is the
+there is no command line; activation goes through the app model. That is the
 same trap as `assoc` and `ftype` below, and it means a script that verifies an
 install by looking for an executable path will report a correct package as no
 association at all.
@@ -95,8 +95,8 @@ association at all.
 Getting a package installed at all costs exactly one administrator action:
 `makeappx`, `New-SelfSignedCertificate`, `signtool` and `Add-AppxPackage` all
 run as an ordinary user, but the signing certificate has to reach
-`LocalMachine\TrustedPeople`, and the per-user store is not read for this —
-importing there leaves deployment failing `0x800B0109` just the same. The
+`LocalMachine\TrustedPeople`, and the per-user store is not read for this.
+Importing there leaves deployment failing `0x800B0109` just the same. The
 Developer Mode route is the other way in and needs the same elevation.
 
 **Per-user, under `HKCU` and `%LOCALAPPDATA%`**, which is the counterpart of the
@@ -135,7 +135,7 @@ version of `install.ps1` wrote. `DESIGN.md` §8 holds the decision and the
 argument behind it.
 
 `FriendlyTypeName` is written as a plain string. The usual form is a reference
-into a binary's resource table — `@C:\path\thing.dll,-123` — which needs
+into a binary's resource table (`@C:\path\thing.dll,-123`), which needs
 `SHLoadIndirectString` to read back, and this application's own type query
 refuses those rather than show a person the reference. Registering one would
 have meant `src/opens_with.rs` could not read what the installer wrote.
@@ -172,7 +172,7 @@ slash as a path separator: it creates `application` with a child
 "always open with" writes `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.slpc\UserChoice`,
 and it outranks every key in the table above. Removing the class keys and
 leaving that one behind leaves the extension pointing at a ProgID that no
-longer exists — and Windows does not fall back to the machine-wide association
+longer exists. Windows does not fall back to the machine-wide association
 then, it treats the extension as having none. `uninstall.ps1` removes it.
 
 ## The icon
@@ -182,7 +182,7 @@ is the source for every platform's icon and is not duplicated here:
 
     cd packaging/windows/make-ico && cargo run --release
 
-Nine sizes — 16, 20, 24, 32, 40, 48, 64, 128, 256. The three the shell asks for
+Nine sizes: 16, 20, 24, 32, 40, 48, 64, 128, 256. The three the shell asks for
 are 16, 32, and 48; the rest are those again at the display scalings Windows
 offers, plus 256 for the extra-large view. Entries above 48 are stored as PNG
 and the rest as bitmaps, which is the convention and saves a quarter of a
@@ -206,17 +206,17 @@ and does nothing on Windows.
 That is left alone deliberately, and the Start menu shortcut carries no
 AppUserModelID either. Setting one on the shortcut without the process
 declaring the same identity through `SetCurrentProcessExplicitAppUserModelID`
-would break the pairing rather than fix it — and that call is raw FFI, which
+would break the pairing rather than fix it, and that call is raw FFI, which
 `#![forbid(unsafe_code)]` puts out of reach. With neither side declaring one,
 Windows derives both from the executable's path, they agree, and pinning and
 taskbar grouping work.
 
 **The window icon is embedded as bytes, not compiled into a resource.** Windows
 takes a window's icon from a resource in the executable, and building one needs
-`rc.exe` or `windres` — a build step `DESIGN.md` §2 keeps out. So `main.rs`
+`rc.exe` or `windres`, a build step `DESIGN.md` §2 keeps out. So `main.rs`
 carries `slipcase.ico` through `include_bytes!` and hands the 64-pixel entry to
 the window at startup: 64 is a whole multiple of the sizes a display at 100% or
-200% asks for — 16 and 32 in the title bar, 32 and 64 in the task bar — so each
+200% asks for (16 and 32 in the title bar, 32 and 64 in the task bar), so each
 of those is an integer downsample rather than a resample of a resample.
 
 **Not of every size.** 125% asks for 20 and 40 and 150% for 24 and 48, and 64
@@ -235,7 +235,7 @@ it. The reasons for MSIX and for keeping the two scripts are above.
 **Signing stops being optional.** The shell will not accept an unsigned MSIX, so
 unlike macOS there is no unsigned build-and-test loop here. The Store signs what
 it distributes, so the package that goes up is unsigned and the throwaway-signed
-copy is only for installing locally — and the two must come from one staging
+copy is only for installing locally. The two must come from one staging
 tree with no rebuild between, because a rebuild of identical source produces a
 different file.
 

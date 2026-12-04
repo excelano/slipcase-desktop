@@ -42,8 +42,8 @@ type carries no `<magic>`: SPEC §4 reserves none.
 
 **The superseded name is not tagged here.** The array holds the registered name
 alone. A second string in it would be a second tag on equal footing rather than
-an alias, which would make the reverse lookup — the type Launch Services reports
-for `com.excelano.slipcase` — a matter of which entry comes first. `DESIGN.md`
+an alias, which would make the reverse lookup (the type Launch Services reports
+for `com.excelano.slipcase`) a matter of which entry comes first. `DESIGN.md`
 §8 holds the decision and the argument behind it.
 
 Conformance is to `public.zip-archive` and `public.data`. The first is the macOS
@@ -129,7 +129,7 @@ fail, measured:
 | From `eframe`'s creation closure | refused | opens |
 
 The first fails because `AppKit` installs its own handler for this event while
-starting up and overwrites anything earlier — and its handler is the one that
+starting up and overwrites anything earlier. Its handler is the one that
 refuses. The third fails because the launch document has already been dispatched
 and refused by then. An instrumented run showed the handler firing *before*
 `eframe`'s creation closure was reached, which is the ordering that explains
@@ -206,7 +206,7 @@ and the real article is reached through TestFlight.
 It does not ask whether a bundle can run before choosing it as a handler, and
 among copies of one identifier it prefers the newer version. `--store` writes to
 the same `dist/` that a development build does, the `lsregister -f` above leaves
-a claim on that path, and the claim survives the rebuild — so once the installed
+a claim on that path, and the claim survives the rebuild. So once the installed
 copy is older than the submission build, or absent, every double-click on a
 container launches the submission build and the kernel kills it on the spot:
 `SIGKILL (Code Signature Invalid)`, `Taskgated Invalid Signature`, one crash
@@ -214,8 +214,8 @@ report per attempt and no window. `build-app.sh --store` withdraws the claim
 with `lsregister -u` as its last step, and that holds: Spotlight indexing the
 bundle does not register it again, only a deliberate hand-off does. A bundle copied aside
 (`dist-refused/` is one) keeps whatever claim it had, so unregister it by hand.
-If a container opens Archive Utility, that is the *absence* of a claim — the
-Store copy is not installed — rather than a defect here.
+If a container opens Archive Utility, that is the *absence* of a claim (the
+Store copy is not installed) rather than a defect here.
 
 ## No private symbol reaches the binary
 
@@ -227,7 +227,7 @@ Guideline 2.5.1 refuses a binary that references a private symbol, and
 absent.
 
 Three things are ruled out by measurement. Nothing
-here reaches blur — `egui-winit` has no reference to it and eframe's only one is
+here reaches blur: `egui-winit` has no reference to it and eframe's only one is
 in `src/web/`. A build flag does not remove it: fat LTO with `-Wl,-dead_strip`
 still carries the symbol, the call sitting behind a runtime `if attrs.blur` the
 optimizer will not fold. And the other CoreGraphics symbol in that file is fine,

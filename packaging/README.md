@@ -38,8 +38,8 @@ so the type is declared once and every product depends on it.
 well as the icon.
 
 **The desktop entry names every content file family, not one type.** `slipcase-common` declares a
-content file family per icon — `application/x.slipcase-pdf+zip` against `*.pdf.slpc`,
-and others like it — so that a container named for its content file can be drawn with a
+content file family per icon (`application/x.slipcase-pdf+zip` against `*.pdf.slpc`,
+and others like it) so that a container named for its content file can be drawn with a
 mark for it. Each is a `sub-class-of application/vnd.excelano.slipcase+zip`, and
 that inheritance carries the default application but not the *recommended* list,
 which is matched on the exact type. A family missing from `MimeType=` therefore
