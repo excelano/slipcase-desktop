@@ -73,34 +73,7 @@ OUTDIR="${root}/dist/screenshots"
 english_container="${root}/dist/quarterly-report.pdf.slpc"
 german_container="${root}/dist/quartalsbericht.pdf.slpc"
 
-# --- the appearance, and the container that arrived from elsewhere -----------
-
-# Asked of System Events rather than written with `defaults`.
-#
-# **`defaults write -g AppleInterfaceStyle Dark` is not enough, and it reads
-# back as though it were.** It writes the value and `defaults read` returns it,
-# because both go through the same preferences cache; the window server is
-# never told, and an application launched afterwards still draws light.
-# Measured 2026-09-17: the dark frame came back a pixel-for-pixel duplicate of
-# its light pair, which is the failure the read-back was there to prevent.
-#
-# System Events sets it the way the Settings pane does. It is already trusted
-# for Accessibility on a runner, which is what the driver needs anyway.
-appearance() {
-    case "$1" in
-        light) want=false ;;
-        dark) want=true ;;
-        *) echo "shots.sh: appearance is light or dark, not $1" >&2; exit 2 ;;
-    esac
-    osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to ${want}" >/dev/null
-    sleep 1
-    got=$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')
-    [ "$got" = "$want" ] || {
-        echo "shots.sh: asked for $1 and the desktop reads dark mode ${got}" >&2
-        exit 1
-    }
-    echo "shots.sh: desktop set to $1"
-}
+# --- the container that arrived from elsewhere -----------------------------
 
 # A copy in the Downloads folder, marked the way a download is. The path is in
 # the frame, above the card, so the picture says where the container came from
