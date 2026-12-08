@@ -12,10 +12,10 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.3.0"
+version = "0.3.1"
 
 [locales]
 [locales.de-de]
-whats-new = "Sicherheitsversion: Die ZIP-Bibliothek, mit der Slipcase Container liest, ist auf 9.1 aktualisiert und schließt damit eine kritische und mehrere schwere Lücken beim Lesen von Archiven. Ein Eintrag, der sich beim Entpacken über seine angegebene Größe hinaus ausdehnt, wird jetzt als Fehler abgewiesen."
+whats-new = "Eine Gleitkommazahl im Flyleaf öffnet sich jetzt so, wie sie geschrieben steht: Aus nan wird nicht mehr inf, und ein Container gilt beim Öffnen nicht mehr als geändert. Ein Container im Format der Version 1.0 wird jetzt als Version gemeldet, die Slipcase nicht liest, statt als fehlerhaft. Die ZIP-Bibliothek ist auf 9.7 aktualisiert, und ein Eintrag, den Slipcase nicht entpacken kann, wird abgewiesen, bevor er gelesen wird."
 [locales.en-us]
-whats-new = "Security release: the ZIP library Slipcase reads containers with moves to 9.1, closing a critical and several high-severity flaws in archive reading. A member that inflates past its recorded size is now refused as an error."
+whats-new = "A float in the flyleaf now opens as it is written: a nan no longer becomes inf, and opening a container no longer marks it edited. A container in the version 1.0 format is now reported as a version Slipcase does not read, rather than as broken. The ZIP library moves to 9.7, and a member Slipcase cannot decode is refused before it is read."
