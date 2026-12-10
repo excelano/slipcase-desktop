@@ -12,10 +12,10 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.3.1"
+version = "0.3.2"
 
 [locales]
 [locales.de-de]
-whats-new = "Eine Gleitkommazahl im Flyleaf öffnet sich jetzt so, wie sie geschrieben steht: Aus nan wird nicht mehr inf, und ein Container gilt beim Öffnen nicht mehr als geändert. Ein Container im Format der Version 1.0 wird jetzt als Version gemeldet, die Slipcase nicht liest, statt als fehlerhaft. Die ZIP-Bibliothek ist auf 9.7 aktualisiert, und ein Eintrag, den Slipcase nicht entpacken kann, wird abgewiesen, bevor er gelesen wird."
+whats-new = "Beschädigte Container werden so beurteilt, wie die Spezifikation es jetzt genau festlegt: Ein Schaden an einem Eintrag, den Slipcase nicht liest, hindert das Öffnen nicht mehr, ein Flyleaf, das sich nicht lesen lässt, wird als nicht feststellbar gemeldet statt als fehlerhaft, und eine Inhaltsdatei, die als Verzeichnis gekennzeichnet ist, wird abgewiesen."
 [locales.en-us]
-whats-new = "A float in the flyleaf now opens as it is written: a nan no longer becomes inf, and opening a container no longer marks it edited. A container in the version 1.0 format is now reported as a version Slipcase does not read, rather than as broken. The ZIP library moves to 9.7, and a member Slipcase cannot decode is refused before it is read."
+whats-new = "Damaged containers are judged as the specification now states precisely: damage to a member Slipcase does not read no longer stops a container opening, a flyleaf that cannot be read is reported as undetermined rather than broken, and a content file marked as a directory is refused."
