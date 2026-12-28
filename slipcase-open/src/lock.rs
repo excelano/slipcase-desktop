@@ -38,6 +38,25 @@ pub fn dir(sessions_root: &Path) -> PathBuf {
     sessions_root.with_file_name("locks")
 }
 
+/// One spelling for a container, whichever way it was named.
+#[cfg(not(windows))]
+fn resolved(container: &Path) -> io::Result<PathBuf> {
+    container.canonicalize()
+}
+
+/// One spelling for a container, found without opening it. Windows refuses to
+/// rename over a file anybody has open, and resolving the container's own path
+/// opens it, so a writer asking for the lock would stop the one that has it. A
+/// symbolic link to a container is therefore a container of its own here.
+#[cfg(windows)]
+fn resolved(container: &Path) -> io::Result<PathBuf> {
+    let absolute = std::path::absolute(container)?;
+    let (Some(folder), Some(name)) = (absolute.parent(), absolute.file_name()) else {
+        return Err(io::ErrorKind::InvalidInput.into());
+    };
+    Ok(folder.canonicalize()?.join(name.to_ascii_lowercase()))
+}
+
 /// Take the right to write `container`, waiting up to `wait` for it. `None` is
 /// another writer still at work when the wait ran out.
 ///
@@ -48,7 +67,7 @@ pub fn dir(sessions_root: &Path) -> PathBuf {
 ///
 /// Where the container cannot be reached, or the lock file cannot be made.
 pub fn acquire(dir: &Path, container: &Path, wait: Duration) -> io::Result<Option<ContainerLock>> {
-    let container = container.canonicalize()?;
+    let container = resolved(container)?;
     create_private_dir_all(dir)?;
     let name = crc32fast::hash(container.as_os_str().as_encoded_bytes());
     let file = File::options()
@@ -105,6 +124,48 @@ mod tests {
         fs::write(&b, b"x").unwrap();
         let _held = acquire(tmp.path(), &a, WAIT).unwrap().unwrap();
         assert!(acquire(tmp.path(), &b, BRIEFLY).unwrap().is_some());
+    }
+
+    /// Catches a writer asking for the lock opening the container itself, which
+    /// makes Windows refuse the rename of the writer that has it.
+    #[test]
+    #[cfg(windows)]
+    fn asking_does_not_stop_the_holder_from_replacing_the_container() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let tmp = tempfile::tempdir().unwrap();
+        let c = tmp.path().join("a.slpc");
+        fs::write(&c, b"x").unwrap();
+        let locks = tmp.path().join("locks");
+        let _held = acquire(&locks, &c, WAIT).unwrap().unwrap();
+        let done = AtomicBool::new(false);
+        let refused = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    assert!(acquire(&locks, &c, Duration::ZERO).unwrap().is_none());
+                }
+            });
+            let refused = (0..300)
+                .filter(|_| {
+                    let new = tempfile::NamedTempFile::new_in(tmp.path()).unwrap();
+                    new.persist(&c).is_err()
+                })
+                .count();
+            done.store(true, Ordering::Relaxed);
+            refused
+        });
+        assert_eq!(refused, 0);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn two_spellings_of_a_name_are_one_container() {
+        let tmp = tempfile::tempdir().unwrap();
+        let c = tmp.path().join("a.slpc");
+        fs::write(&c, b"x").unwrap();
+        let locks = tmp.path().join("locks");
+        let _held = acquire(&locks, &c, WAIT).unwrap().unwrap();
+        let other = tmp.path().join("A.SLPC");
+        assert!(acquire(&locks, &other, BRIEFLY).unwrap().is_none());
     }
 
     #[test]

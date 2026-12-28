@@ -379,6 +379,8 @@ fn a_settings_file_that_will_not_parse_is_named_before_it_is_refused() {
 }
 
 /// Catches a setting that is accepted and governs nothing without saying so.
+/// Not on Windows, where settings are read from the registry.
+#[cfg(unix)]
 #[test]
 fn a_setting_this_version_does_not_act_on_is_named() {
     let world = Alone::new();
