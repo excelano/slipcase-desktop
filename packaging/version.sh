@@ -1,27 +1,12 @@
 #!/bin/sh
 # The version, in whichever spelling the caller needs.
 #
-# `Cargo.toml` holds the number and nothing else should. Three artefacts want it
-# in three shapes and two of them cannot be the plain string, so the build
-# scripts read it here rather than each carrying a copy of the same `sed`, and
-# `Info.plist.in` takes the two Apple fields that must not hold the same value
-# from two different spellings. One parser, one place to correct it.
+# `Cargo.toml` holds the number and nothing else should. The build scripts read
+# it here rather than each carrying a copy of the same `sed`.
 #
 #   ./packaging/version.sh              0.1.0     Cargo's own, and Debian's
 #   ./packaging/version.sh --appx       0.1.0.0   four parts, the Store requires
 #                                                 the fourth to be 0
-#   ./packaging/version.sh --short      0.1.0     CFBundleShortVersionString,
-#                                                 which is what a person sees
-#   ./packaging/version.sh --build      1234      CFBundleVersion, which must
-#                                                 increase on every upload
-#
-# **`--build` is the awkward one**, and it is the reason this file has an
-# argument at all. It is the only value here that is not a function of the
-# release version: two uploads of 0.1.0 need different build numbers, because
-# App Store Connect refuses a second upload carrying a build number it has seen
-# — including a rejected one resubmitted unchanged. Deriving it from the commit
-# count makes it monotonic without anybody having to remember, and ties it to
-# something a person can look up afterwards.
 #
 # Author: David M. Anderson
 # Built with AI assistance (Claude, Anthropic)
@@ -32,12 +17,10 @@ root=$(CDPATH= cd -- "${here}/.." && pwd)
 
 usage() {
     cat <<'USAGE'
-usage: version.sh [--appx | --short | --build]
+usage: version.sh [--appx]
 
   (no argument)  the version as Cargo.toml holds it        0.1.0
   --appx         four parts, fourth always 0               0.1.0.0
-  --short        CFBundleShortVersionString                0.1.0
-  --build        CFBundleVersion, monotonic                the commit count
 USAGE
 }
 
@@ -49,7 +32,7 @@ version=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "${root}/Cargo.toml" | head
 
 # Refused rather than mangled. A pre-release like `0.1.0-rc1` is a perfectly
 # good Cargo version and there is no honest four-part number to make of it, so
-# the numeric spellings say so instead of silently shipping `0.1.0.0` for
+# the numeric spelling says so instead of silently shipping `0.1.0.0` for
 # something that is not 0.1.0.
 numeric() {
     case "$1" in
@@ -66,20 +49,9 @@ numeric() {
 
 case "${1:-}" in
     "")        printf '%s\n' "$version" ;;
-    --short)   printf '%s\n' "$version" ;;
     --appx)
         numeric "$version" "AppxManifest"
         printf '%s.0\n' "$version"
-        ;;
-    --build)
-        # The commit count, which only rises. `--first-parent` so a merge does
-        # not add every commit of the branch it brought in, which would make the
-        # number jump by an amount nobody can account for.
-        count=$(cd "$root" && git rev-list --count --first-parent HEAD 2>/dev/null) || {
-            echo "version.sh: --build needs a git checkout; this is not one" >&2
-            exit 1
-        }
-        printf '%s\n' "$count"
         ;;
     -h|--help) usage ;;
     *)

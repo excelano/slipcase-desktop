@@ -23,7 +23,7 @@
     back as.
 
     Run it when the artwork changes. The output is checked in, because a build
-    step that needs System.Drawing is not one the Linux and macOS builds should
+    step that needs System.Drawing is not one the Linux build should
     ever have to satisfy.
 
 .NOTES

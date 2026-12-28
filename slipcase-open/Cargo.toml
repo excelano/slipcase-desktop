@@ -36,10 +36,9 @@ toml_edit = "0.25"
 # Watching the content directory. DESIGN §6 needs the watch on the directory
 # rather than the file, because a serious editor saves by writing a temporary
 # sibling and renaming over the target, and a watcher holding the file loses its
-# handle on the first save. `notify` does that on all three platforms —
-# ReadDirectoryChangesW, FSEvents, inotify — but only if set up that way
-# deliberately.
-notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
+# handle on the first save. `notify` does that through ReadDirectoryChangesW
+# and inotify, but only if set up that way deliberately.
+notify = { version = "8", default-features = false }
 # Recovery compares the extracted content file against the CRC-32 the container
 # already records for it (DESIGN §6.3). Already compiled in the tree under
 # `zip`, so this is a manifest line rather than a dependency. It answers whether
@@ -168,12 +167,10 @@ zip = { version = "9.1", default-features = false, features = ["deflate-flate2-z
 
 [lints.rust]
 # The engine reads containers and replaces files. Nothing here needs to reach
-# past the borrow checker to do it, and of the two modules that will — the
-# Windows and macOS platform arms — the first is written and the second is not.
+# past the borrow checker to do it, except the Windows platform arm.
 # `slipcase-desktop` DESIGN 3
 # records why this is `forbid` in a library root and `deny` where a platform
-# eventually has to lift it. Windows is the first platform to, for
-# `GetFileInformationByHandle` in `identity.rs`.
+# has to lift it, which Windows does.
 #
 # `deny` rather than `forbid`, and the two are not interchangeable here: an
 # inner `allow` cannot override a `forbid`, which is the entire point of the
@@ -181,8 +178,7 @@ zip = { version = "9.1", default-features = false, features = ["deflate-flate2-z
 # table cargo reads — it answers `warning: unused manifest key` and applies
 # nothing at all — so this key cannot be narrowed to one platform from here.
 # What narrows it is the `cfg_attr` in each of the three crate roots, which puts
-# `forbid` back everywhere Windows is not. Linux and macOS keep exactly the
-# level they have always had, and the relaxation reaches one module.
+# `forbid` back everywhere Windows is not.
 unsafe_code = "deny"
 
 [lints.clippy]

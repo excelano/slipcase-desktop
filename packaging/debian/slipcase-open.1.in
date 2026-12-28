@@ -101,7 +101,7 @@ here.
 The two policy files are TOML and take the same keys. In order of authority:
 machine policy, then user policy, then the user's own configuration, then the
 built\-in default. There is no per\-user policy file on this platform, because
-nothing here would administer one; that layer is Windows and macOS vocabulary.
+nothing here would administer one; that layer is Windows vocabulary.
 Every key is optional, and one that is absent means the layer has no opinion
 about it rather than that it forbids everything.
 .TP

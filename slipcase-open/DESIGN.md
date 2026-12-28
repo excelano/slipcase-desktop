@@ -46,7 +46,7 @@ where it does not (§9).
 
 Double-click, the same as any other document. The tool registers as a handler
 for `.slpc` and `application/vnd.excelano.slipcase+zip` through the platform's
-ordinary mechanism: a ProgID on Windows, an exported UTI on macOS, a
+ordinary mechanism: a ProgID on Windows, a
 shared-mime-info type and a desktop entry on Linux.
 
 **One product, one association, and what it opens is a setting.** A lone path is
@@ -208,7 +208,7 @@ half of real-world applications behave this way.
 **Applications save atomically.** Serious editors write to a temporary sibling
 and rename over the target. A watcher registered on the file itself loses its
 handle on the first save. The watch must be on the *directory*, matching by
-name. (`notify` supports this on all three platforms, but only if set up
+name. (`notify` supports this on both platforms, but only if set up
 deliberately.)
 
 **Save As is invisible.** If the user saves to a different location, no event
@@ -369,8 +369,7 @@ A session lives under the application's own per-user state directory, at 0700:
 extracted content file cannot follow a user between machines, and the package's
 `LocalCacheFolder` when the process is packaged, because MSIX redirects
 `%LOCALAPPDATA%` without telling the process and a redirection layer cannot
-remove a directory beneath it; `~/Library/Application Support` on macOS rather
-than `Caches`, which the system may purge at will; `$XDG_STATE_HOME` on Linux,
+remove a directory beneath it; `$XDG_STATE_HOME` on Linux,
 which is defined for state that must survive a restart without being
 configuration or data, and not `XDG_RUNTIME_DIR`, which is cleared at logout.
 
@@ -412,7 +411,7 @@ regression.** `Destination::in_place` resolves the path first, so a container
 reached through a symbolic link is replaced rather than the link, and takes the
 replacement's permissions from the file being replaced rather than from the
 umask. `commit` then calls `provenance::carry` to move the platform's mark —
-Mark of the Web on Windows, `com.apple.quarantine` on macOS — onto the
+Mark of the Web on Windows — onto the
 replacement *before* the rename, and fails the commit if the mark cannot be
 carried, so a marked container is never replaced by an unmarked one. The
 ordering of the permission set and the carry is deliberate and was measured: a
@@ -460,10 +459,8 @@ immediately, so something has to outlive the launch to hold the watch. And a
 session list in the plural means a second invocation hands its container to the
 first rather than starting a rival with a session list of its own.
 
-So there is a front door: a named pipe on Windows, a Unix domain socket on macOS
-and Linux, and on macOS the `openFile` event that hands a document to a running
-bundle without passing it as an argument, which `slipcase-desktop` already deals
-with in `opened_document.rs`. Every entry point in §4 is a client of it. Where
+So there is a front door: a named pipe on Windows, a Unix domain socket on
+Linux. Every entry point in §4 is a client of it. Where
 no instance is running, the invocation starts one and hands over; where one is,
 it hands over and exits.
 
@@ -556,13 +553,13 @@ already works.
 
 **The engine has no UI dependency.** It is the modules holding everything in §5
 through §7: validate, evaluate policy, extract, launch, watch, repack, recover.
-Every security-relevant decision lives there, once, on all three platforms, and
+Every security-relevant decision lives there, once, for both platforms, and
 it is drivable headlessly, which is how it is tested.
 
 ## 9. Presentation
 
-A tray icon is a Windows habit. It translates to a menu bar item on macOS and to
-nothing dependable on Linux: GNOME has not had a system tray since 3.26, and
+A tray icon is a Windows habit. It translates to nothing
+dependable on Linux: GNOME has not had a system tray since 3.26, and
 GNOME Shell does not implement StatusNotifierItem without an extension.
 Designing around one would make the platform with the weakest security parity
 also the platform that loses the session model.
@@ -571,34 +568,24 @@ also the platform that loses the session model.
 the design needs.** Buttons in the notification, and a notification that
 persists somewhere the user can return to — with one qualification measured on
 GNOME and recorded in §8: through `org.freedesktop.Notifications` it persists
-only while the process that sent it lives. All three platforms have both:
+only while the process that sent it lives. Both platforms have both:
 `org.freedesktop.Notifications` has carried an actions parameter for as long as
 it has existed, and GNOME Shell renders them as buttons and keeps the
 notification in its message list; Windows toasts carry actions and persist in
-Action Center; macOS notifications carry actions and persist in Notification
-Center. That covers the close prompt (§6.2), the recovery item (§6.3) and the
+Action Center. That covers the close prompt (§6.2), the recovery item (§6.3) and the
 executable warning (§5.1), and it gives §6.2 its "somewhere to look when they
 expect an edit to have landed" without a tray anywhere.
 
 So the layering inverts. Notifications with actions are the baseline and are
-present everywhere. **The tray, or the menu bar item, is an enhancement** on the
-two platforms that have one, worth having because it shows standing state rather
+present everywhere. **The tray is an enhancement** on the
+platform that has one, worth having because it shows standing state rather
 than events: how many sessions are open and how many write-backs each has had,
 which a notification is poor at. **The command line is the floor**, always
 available, and it is how the session list stays reachable on a desktop that
 offers neither.
 
-**macOS has the floor and neither layer above it.** The baseline this section
-names for macOS needs a bundle, which it has, and a process that receives the
-notification's action, which the resident instance is not —
-`packaging/macos/README.md` says why the bundle's process is a moment rather
-than the instance. So on macOS the command line is the standing list and the
-questions wait there.
-
-The cost is packaging work on two platforms rather than one. A Windows toast
-with actions needs an AppUserModelID, and macOS needs a real bundle for
-`UNUserNotificationCenter`. Both are already required by the association work in
-§4, so neither is new.
+The cost is packaging work: a Windows toast with actions needs an
+AppUserModelID.
 
 **On Windows the package supplies the identity, and the tray is the fallback.**
 An MSIX carries an AppUserModelID as part of its identity, so the Store channel
@@ -613,7 +600,7 @@ which is the inverse of Linux, and that asymmetry is the better argument for
 this section's layering than the symmetry it opens with.
 
 Native dialogs stay available where they exist and nothing depends on them.
-Windows and macOS each offer a message box without a toolkit; Linux guarantees
+Windows offers a message box without a toolkit; Linux guarantees
 no dialog binary, `zenity` and `kdialog` being often present and never certain.
 A step that needs a modal on Linux is a step that has a hole on Linux.
 
@@ -633,8 +620,7 @@ must never be read from the normal application key when policy is in effect.
 Ship an ADMX/ADML pair; this also enables Intune deployment via Policy CSP
 ADMX ingestion.
 
-macOS uses configuration profiles, with `CFPreferencesAppValueIsForced` to
-detect the managed case. Linux uses a root-owned `/etc/slipcase/` taking
+Linux uses a root-owned `/etc/slipcase/` taking
 precedence over `~/.config`.
 
 **Settings needed:**
@@ -668,12 +654,12 @@ none of the launch-path discipline below**: it gates no decision, so it is
 resolved once when the instance starts and held.
 
 Putting it in this chain rather than in a settings file of its own is what makes
-it work on three platforms without designing anything: it inherits the registry,
-the configuration profile, and the precedence, and an administrator can hold a
+it work on both platforms without designing anything: it inherits the registry
+and the precedence, and an administrator can hold a
 fleet quiet through the mechanism already specified. The platforms' own
 per-application notification settings are the blunt version and are not this
-tool's to duplicate — each of the three can switch it off outright. What this
-key is for is the middle ground none of them can express.
+tool's to duplicate — each can switch it off outright. What this
+key is for is the middle ground neither can express.
 
 **Enforcement happens in the launch path**, immediately before execution and
 after the extension has been taken from the decoded `content.file` and folded
@@ -734,33 +720,33 @@ section exists to prevent.
 
 ## 12. Platform coverage
 
-The engine is portable in full. `notify` covers file watching on all three
+The engine is portable in full. `notify` covers file watching on both
 platforms, and the container swap is portable too, because
 `slpc::Destination::in_place` carries the platform-specific part behind one call
 (§7). What differs is the security layer and the presentation.
 
-| | Windows | macOS | Linux |
-|---|---|---|---|
-| Trust-zone propagation | Mark of the Web | `com.apple.quarantine` xattr | **Not available** |
-| Zone carried on write-back | `slpc::provenance` (ADS) | `slpc::provenance` (xattr) | Noted, not enforced |
-| Launch | `ShellExecuteEx`, zone check left on | `open` | `xdg-open` |
-| Notifications with actions | Toast; needs an AppUserModelID | `UNUserNotificationCenter`; not built (§9) | `org.freedesktop.Notifications` |
-| Standing session list | Tray icon | Command line; a menu bar item is not built | Command line |
-| Native dialog | Message box | `NSAlert` | **Nothing guaranteed** |
-| IPC front door | Named pipe, ACL by SID | Unix socket, plus `openFile` | Unix socket |
-| Association | ProgID | Exported UTI | shared-mime-info + desktop entry |
-| Verbs | *View flyleaf* and *Open content file* under the ProgID | Not built | Two desktop entries (§4) |
-| Managed policy | Registry `Policies` + ADMX | Root-owned `/etc`; configuration profiles are not built | Root-owned `/etc` |
+| | Windows | Linux |
+|---|---|---|
+| Trust-zone propagation | Mark of the Web | **Not available** |
+| Zone carried on write-back | `slpc::provenance` (ADS) | Noted, not enforced |
+| Launch | `ShellExecuteEx`, zone check left on | `xdg-open` |
+| Notifications with actions | Toast; needs an AppUserModelID | `org.freedesktop.Notifications` |
+| Standing session list | Tray icon | Command line |
+| Native dialog | Message box | **Nothing guaranteed** |
+| IPC front door | Named pipe, ACL by SID | Unix socket |
+| Association | ProgID | shared-mime-info + desktop entry |
+| Verbs | *View flyleaf* and *Open content file* under the ProgID | Two desktop entries (§4) |
+| Managed policy | Registry `Policies` + ADMX | Root-owned `/etc` |
 
 Structure the differences as a small trait — `launch()`, `propagate_zone()`,
-`effective_policy()`, `present()` — with three implementations, rather than
+`effective_policy()`, `present()` — with an implementation per platform, rather than
 treating cross-platform as a yes/no decision.
 
 **Windows is the reference, which is not a build order.** The trait is defined
 against what Windows requires — an attachment-aware launch, a zone to propagate,
 a policy subtree with an ACL — because a trait shaped around the platform with
 the weakest security story would have to be widened later, and widening a
-security interface after three implementations exist is how the arms drift.
+security interface after the implementations exist is how the arms drift.
 Which platform is implemented first is a separate question, answered by
 whichever machine the work is happening on.
 
@@ -775,13 +761,12 @@ absent.
 Linux ships with the allowlist and a documented statement that zone propagation
 does not exist there.
 
-**These are three risk shapes rather than a ranking, and calling Linux the
+**These are two risk shapes rather than a ranking, and calling Linux the
 degraded one flattens the picture.** Windows has the strongest zone story and
 the weakest notification story, needing an AppUserModelID before a toast will
-carry a button. macOS is close to Windows on zones and needs a bundle for
-anything at all. Linux has no zone propagation, which is a real loss and the one
+carry a button. Linux has no zone propagation, which is a real loss and the one
 worth stating plainly to administrators, and in exchange it has the least fussy
-notification story of the three and the only sandbox story: a Flatpak's target
+notification story and the only sandbox story: a Flatpak's target
 applications are already confined, and the document portal exists to hand one
 file to one application with controlled access and take changes back, which is
 this tool's job description. If `slipcase-open` ever ships as a Flatpak, that is
@@ -804,11 +789,10 @@ core, which was already ruled out as a project-wide pattern. The validation
 work in SPEC.md's security section needs to sit next to the parser, not across a
 language boundary.
 
-Supporting reasons: a single binary matches existing distribution on two
-platforms of three, macOS wanting a bundle around it for the reasons in §9; the
+Supporting reasons: a single binary matches existing distribution; the
 Windows APIs needed are COM *consumption*, which `windows-rs` handles without
-friction; and the engine is one body of code beneath three thin platform
-implementations rather than three programs sharing a name (§12).
+friction; and the engine is one body of code beneath thin platform
+implementations rather than separate programs sharing a name (§12).
 
 C# would win if this grew a real native UI (WinUI 3) or needed packaged
 identity for Explorer context-menu integration. Neither applies at the size
@@ -859,11 +843,6 @@ reaches the same package through its `msstore` source.
 One consequence for §10: an MSIX runs no code at install, so the package cannot
 place ADMX/ADML files into `PolicyDefinitions`. Ship those as a separate
 administrator download, which is how Microsoft ships its own.
-
-**macOS is not released from this tree.** `packaging/macos` builds a notarized
-bundle and says why it is not a Mac App Store one: a sandboxed grant covers a
-file and not its directory, so §7's in-place swap is refused, and it ends with
-the process, so §6.3's recovery has nothing to recover with.
 
 **Linux: the `slipcase-desktop` package in the Excelano apt repository**, which
 has both programs, the desktop entries and the root-owned `/etc/slipcase` §10

@@ -43,8 +43,8 @@ can ship it — two packages cannot install the same path.
 `packaging/debian/build-deb.sh` builds the packages the Excelano apt repository
 ships. `packaging/README.md` has the detail.
 
-The Mac App Store version is the window alone, without write-back, and is not
-built from this tree.
+The Mac App Store version is the window alone, without write-back. The code for a
+Mac is on the `macos` branch and not in this one.
 
 ## Languages
 
@@ -80,8 +80,8 @@ back.
 > Do NOT submit slipcase-desktop, or a copy of it under another name, to the Mac App Store. Apple's
 > App Review Guideline 4.3 treats copies of other apps as spam, and a 4.3
 > finding can flag the developer account that submitted it, so that every app
-> the account sends afterwards is flagged too. Build it for your own Mac and keep
-> it there.
+> the account sends afterwards is flagged too. If you build the `macos`
+> branch for your own Mac, keep it there.
 
 ## License
 

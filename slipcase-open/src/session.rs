@@ -216,9 +216,7 @@ impl Session {
 ///
 /// `$XDG_STATE_HOME` on Linux, which is defined for state that must survive a
 /// restart without being configuration or data, and never `XDG_RUNTIME_DIR`,
-/// which is cleared at logout. `~/Library/Application Support` on macOS rather
-/// than `Caches`, which the system may purge at will. `%LOCALAPPDATA%` on
-/// Windows and deliberately not the roaming profile, since an extracted content
+/// which is cleared at logout. `%LOCALAPPDATA%` on Windows and deliberately not the roaming profile, since an extracted content
 /// file cannot follow a user between machines.
 ///
 /// # Errors
@@ -243,11 +241,6 @@ fn platform_base() -> Option<PathBuf> {
     // The fallback the XDG base directory specification names, rather than one
     // of this project's choosing.
     Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state"))
-}
-
-#[cfg(target_os = "macos")]
-fn platform_base() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support"))
 }
 
 /// `%LOCALAPPDATA%` where this process is an ordinary program, and the
@@ -360,7 +353,7 @@ fn apartment() {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn platform_base() -> Option<PathBuf> {
     None
 }

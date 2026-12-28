@@ -34,12 +34,6 @@ fn container(dir: &Path, content: &[u8]) -> std::path::PathBuf {
 /// Returns false where the filesystem will not hold the mark, which is a fact
 /// about the machine rather than something this code can answer for.
 fn mark_as_downloaded(path: &Path) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        // `flags;timestamp;agent;event-uuid`. 0083 is what Safari writes for a
-        // download it has not yet had assessed.
-        xattr::set(path, "com.apple.quarantine", b"0083;68ae0000;Safari;").is_ok()
-    }
     #[cfg(target_os = "linux")]
     {
         xattr::set(
@@ -59,7 +53,7 @@ fn mark_as_downloaded(path: &Path) -> bool {
         )
         .is_ok()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     {
         let _ = path;
         false

@@ -38,9 +38,7 @@ somebody meant to keep.
 The first `open` becomes the resident instance; every later invocation hands its
 container to that one and exits. On a desktop with a notification service, the
 instance reports and asks through notifications carrying buttons. The command
-line above is always there underneath, and on macOS it is the only
-interface: a save writes back silently, and `sessions` and `recover`
-are how to see what is open and what was left behind.
+line above is always there underneath: `sessions` and `recover` are how to see what is open and what was left behind.
 
 ## Policy
 
@@ -52,11 +50,6 @@ On **Linux** that is a root-owned `/etc/slipcase/open.toml` taking precedence
 over `$XDG_CONFIG_HOME/slipcase-open/policy.toml`. The shipped policy file
 documents every key and sets none of them.
 
-On **macOS** it is the same two files. Nothing installs either: an
-administrator writes `/etc/slipcase/open.toml` by hand or through whatever
-their management tool uses to place a file, starting from the shipped one.
-The configuration profile the design names for this platform is not built.
-
 On **Windows** it is the registry: `SOFTWARE\Policies\Excelano\Slipcase\Open`
 under `HKLM` and then `HKCU`, over the user's own
 `HKCU\SOFTWARE\Excelano\Slipcase\Open`. The `Policies` subtree is the one
@@ -67,7 +60,7 @@ the Group Policy editor by name; it is a separate administrator download,
 because a package runs no code at install and so cannot place files in
 `PolicyDefinitions`.
 
-The setting names and their spellings are the same on all three platforms.
+The setting names and their spellings are the same on both platforms.
 
 `slipcase-open policy` prints both paths as this machine resolves them, what
 they add up to, and where the sessions are kept. Every one of those paths comes

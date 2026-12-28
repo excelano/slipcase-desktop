@@ -55,20 +55,9 @@ impl Alone {
         self.dir.path()
     }
 
-    /// Where this world's sessions land, which is the platform's own place
-    /// under the `HOME` above rather than one path for every Unix: DESIGN §6.4
-    /// puts macOS under Application Support and not under the XDG state
-    /// directory, and this suite had never run there when it said otherwise.
+    /// Where this world's sessions land.
     fn sessions(&self) -> PathBuf {
-        #[cfg(target_os = "macos")]
-        {
-            self.path()
-                .join("Library/Application Support/slipcase-open/sessions")
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            self.path().join("state/slipcase-open/sessions")
-        }
+        self.path().join("state/slipcase-open/sessions")
     }
 
     /// The program, aimed at this world and at no bus.
@@ -151,12 +140,7 @@ impl Alone {
 /// the content file in whatever is registered for it.
 #[cfg(unix)]
 fn an_inert_launcher(bin: &Path) {
-    let name = if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    script(&bin.join(name), "exit 0");
+    script(&bin.join("xdg-open"), "exit 0");
 }
 
 /// Put a copy of `from` at `to` that can be run at once.

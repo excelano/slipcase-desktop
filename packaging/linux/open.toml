@@ -42,9 +42,9 @@
 # a content file stranded.
 #
 # The desktop's own per-application notification settings are the blunt version
-# of this and are not ours to duplicate: GNOME, Windows and macOS can each turn
-# this application off outright. What this key is for is the middle ground none
-# of them can express.
+# of this and are not ours to duplicate: GNOME and Windows can each turn
+# this application off outright. What this key is for is the middle ground
+# neither can express.
 # notify = "important"
 
 # What a double-click on a container opens.

@@ -24,11 +24,11 @@ and the command-line tool.
 
 ### Opening a document
 
-`slipcase-open` reads the container it is asked to open, validates it through the `slpc` library, and extracts the content file. Before anything is extracted it checks the content file's extension against policy, and refuses a content file whose bytes are an executable image or a shebang script under a name claiming otherwise. It then asks the platform to open the extracted copy with whatever application is registered for that extension: `xdg-open` on Linux, `open` on macOS, and `ShellExecuteEx` on Windows with its zone check left on. It runs no program of its own choosing and carries no table of file types.
+`slipcase-open` reads the container it is asked to open, validates it through the `slpc` library, and extracts the content file. Before anything is extracted it checks the content file's extension against policy, and refuses a content file whose bytes are an executable image or a shebang script under a name claiming otherwise. It then asks the platform to open the extracted copy with whatever application is registered for that extension: `xdg-open` on Linux and `ShellExecuteEx` on Windows with its zone check left on. It runs no program of its own choosing and carries no table of file types.
 
-**It writes the container back.** While a session is open, every save of the content file is repacked into a temporary container beside the original, validated, and renamed over it. The flyleaf member and any members the tool does not recognize are preserved byte for byte. On Windows and macOS the container's trust-zone mark (Mark of the Web, `com.apple.quarantine`) is copied onto the extracted content file and carried onto each replacement, and a write-back that cannot carry it fails rather than replacing a marked container with an unmarked one. On Linux the mark is the `user.xdg.origin.url` attribute, which the desktop treats as a note rather than a gate: it is carried where it can be, and a failure to carry it stops nothing.
+**It writes the container back.** While a session is open, every save of the content file is repacked into a temporary container beside the original, validated, and renamed over it. The flyleaf member and any members the tool does not recognize are preserved byte for byte. On Windows the container's trust-zone mark (Mark of the Web) is copied onto the extracted content file and carried onto each replacement, and a write-back that cannot carry it fails rather than replacing a marked container with an unmarked one. On Linux the mark is the `user.xdg.origin.url` attribute, which the desktop treats as a note rather than a gate: it is carried where it can be, and a failure to carry it stops nothing.
 
-It reads its settings from `/etc/slipcase/open.toml` and `$XDG_CONFIG_HOME/slipcase-open/policy.toml` on Linux and macOS, and from `SOFTWARE\Policies\Excelano\Slipcase\Open` under `HKLM` and `HKCU` and the user's own `HKCU\SOFTWARE\Excelano\Slipcase\Open` on Windows. It reports and asks through the desktop's notification service (D-Bus `org.freedesktop.Notifications` on Linux, toasts and a tray icon on Windows) or, where there is none, on the terminal.
+It reads its settings from `/etc/slipcase/open.toml` and `$XDG_CONFIG_HOME/slipcase-open/policy.toml` on Linux, and from `SOFTWARE\Policies\Excelano\Slipcase\Open` under `HKLM` and `HKCU` and the user's own `HKCU\SOFTWARE\Excelano\Slipcase\Open` on Windows. It reports and asks through the desktop's notification service (D-Bus `org.freedesktop.Notifications` on Linux, toasts and a tray icon on Windows) or, where there is none, on the terminal.
 
 A second invocation hands its container to the running instance through a local endpoint restricted to your user: a Unix socket in a directory only you can enter, under `$XDG_RUNTIME_DIR` where the platform sets it, or a named pipe whose ACL names your account on Windows.
 
@@ -44,8 +44,8 @@ platform says would open the content file. The window ships no table mapping
 filenames to types.
 
 **It carries provenance rather than stripping it.** A container marked by the
-platform as having arrived from elsewhere (`com.apple.quarantine`, a
-`Zone.Identifier` stream, `user.xdg.origin.url`) passes that mark to the content
+platform as having arrived from elsewhere (a `Zone.Identifier`
+stream, `user.xdg.origin.url`) passes that mark to the content
 file extracted from it and keeps it on the container when you edit and save, in either program.
 Without that, an application like this one is a tool for laundering the mark,
 which is the property that made container attachments a favored delivery
@@ -53,7 +53,7 @@ mechanism.
 
 ## What Slipcase stores
 
-Each open session is a directory of its own, mode 0700, holding a small TOML record (the container's path, the content file's name, the session start, the write-back count, and the container's CRC at the last moment the two agreed) and a `content/` directory holding the extracted content file. The directories live under `$XDG_STATE_HOME/slipcase-open/sessions` on Linux, `~/Library/Application Support/slipcase-open/sessions` on macOS, and `%LOCALAPPDATA%\slipcase-open\sessions` on Windows, or the package's `LocalCache` when installed as an MSIX. `slipcase-open policy` prints the path this machine resolves.
+Each open session is a directory of its own, mode 0700, holding a small TOML record (the container's path, the content file's name, the session start, the write-back count, and the container's CRC at the last moment the two agreed) and a `content/` directory holding the extracted content file. The directories live under `$XDG_STATE_HOME/slipcase-open/sessions` on Linux and `%LOCALAPPDATA%\slipcase-open\sessions` on Windows, or the package's `LocalCache` when installed as an MSIX. `slipcase-open policy` prints the path this machine resolves.
 
 A session directory is removed when its session closes cleanly. One left by a crash, or by an application still working in it at close, stays until the next launch puts the edit back or asks about it. Until then a copy of the content file sits in your state directory, which backup and sync software may capture; the packaged Windows location is excluded from roaming and device backup.
 

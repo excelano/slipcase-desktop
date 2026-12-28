@@ -10,12 +10,8 @@
 //! **This is the portable shape and not the whole of DESIGN §10.** Windows
 //! reads its two policy layers from the `Policies` registry subtree, which is
 //! access-controlled against standard users and cleaned up by Group Policy on
-//! unapply, and that is not a file and does not belong here. DESIGN §10 gives
-//! macOS a configuration profile read through `CFPreferencesAppValueIsForced`,
-//! and that is not built: macOS takes the file shape instead,
-//! for as long as the channel is one that runs nothing as root at install.
-//! What is here is the shape Linux and macOS share, and the trait
-//! implementation every test uses.
+//! unapply, and that is not a file and does not belong here. What is here is the
+//! shape Linux has, and the trait implementation every test uses.
 //!
 //! ## What a layer looks like
 //!
@@ -114,28 +110,17 @@ impl Files {
 
     /// The layers this platform keeps in files, at the places DESIGN §10 names.
     ///
-    /// Linux and macOS, and the same two places on both: a root-owned
-    /// `/etc/slipcase` taking precedence over the user's own configuration
-    /// under `$XDG_CONFIG_HOME`. macOS has `/etc` and keeps it root-owned the
-    /// same way, and the XDG path for the user's file is the family's
-    /// precedent there — `slipcase-desktop` keeps its state under the XDG
-    /// directories on macOS — which is also what lets `tests/the_process.rs`
-    /// hold both platforms to one answer. Sessions are the exception and
-    /// `session::platform_base` says why.
-    ///
-    /// There is no per-user *policy* layer on either, because neither has a
-    /// mechanism in files that would administer one — `Origin::UserPolicy` is
-    /// Windows vocabulary, and the configuration profile DESIGN §10 names for
-    /// macOS is not built. Inventing a file for it would be offering an
-    /// administrator a control that nothing enforces.
+    /// On Linux, a root-owned `/etc/slipcase` taking precedence over the user's
+    /// own configuration under `$XDG_CONFIG_HOME`. There is no per-user
+    /// *policy* layer, because nothing in files would administer one:
+    /// `Origin::UserPolicy` is Windows vocabulary.
     ///
     /// Windows gets nothing from this and reads its policy from the registry.
     /// The Linux filenames are confirmed against the package that installs
-    /// them; on macOS nothing installs them and `packaging/macos/README.md`
-    /// says what an administrator writes by hand.
+    /// them.
     #[must_use]
     pub fn for_this_platform() -> Self {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(target_os = "linux")]
         {
             let mut files = Self::none().at(Origin::MachinePolicy, "/etc/slipcase/open.toml");
             if let Some(dir) = config_home() {
@@ -143,7 +128,7 @@ impl Files {
             }
             files
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(target_os = "linux"))]
         {
             Self::none()
         }
@@ -151,7 +136,7 @@ impl Files {
 }
 
 /// `$XDG_CONFIG_HOME`, or the fallback the specification names.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn config_home() -> Option<PathBuf> {
     if let Some(x) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(x));

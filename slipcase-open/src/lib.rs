@@ -5,8 +5,8 @@
 // Built with AI assistance (Claude, Anthropic)
 //
 //! DESIGN §8 keeps this free of any dependency on how the tool presents
-//! itself, so that the session model is one body of code on three platforms
-//! rather than three programs sharing a name, and so that every
+//! itself, so that the session model is one body of code on every platform
+//! rather than separate programs sharing a name, and so that every
 //! security-relevant decision — validation, policy, the launch path, the
 //! write-back — lives in one place and is testable without a desktop.
 //!

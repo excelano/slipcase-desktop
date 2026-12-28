@@ -64,18 +64,6 @@ that.
 of `share/mime/types` rather than of the filenames in `packages/`, since each
 product names its declaration differently.
 
-## macos
-
-The application bundle, the exported type declaration, and the icon:
-
-    cargo build --release
-    ./packaging/macos/build-app.sh
-
-`packaging/macos/README.md` is the detail, including why double-clicking works
-only because the Apple Event handler is registered at
-`applicationWillFinishLaunching:`, and why `mdls` reports the right type only
-once the bundle is signed.
-
 ## windows
 
 The same job with no freedesktop database to do it in: the extension, the media
@@ -127,8 +115,7 @@ anything they provide at run time. `shared-mime-info` is not named, because
 sliding into an open-topped case. This is the *application* icon; the icon a
 container is drawn with is `slipcase-common`'s, a different role and free to
 diverge from this one. It is the source for every platform's application icon:
-`packaging/windows/make-ico` converts it to `.ico`, and
-`packaging/macos/build-app.sh` renders it into the `.icns`.
+`packaging/windows/make-ico` converts it to `.ico`.
 
 It is deliberately two shapes and one band, because finer detail turns to mud at
 48 pixels. Check any change at 16, 24, 32, and 48 before committing it.

@@ -20,7 +20,7 @@
 # application otherwise depends on nothing that is not already on the machine.
 # Removing the dependency is a better answer to 10.2.4.1 than declaring it.
 #
-# This key names the triple, so Linux and macOS builds are untouched.
+# This key names the triple, so Linux builds are untouched.
 #
 # Author: David M. Anderson
 # Built with AI assistance (Claude, Anthropic)

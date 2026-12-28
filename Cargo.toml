@@ -89,39 +89,6 @@ rfd = "0.17"
 tempfile = "3.27"
 zip = { version = "9.1", default-features = false }
 
-# Launch Services answers `opens_with` on macOS, and it is a C API this crate
-# cannot call: `#![forbid(unsafe_code)]` is a property of this source. These
-# four carry that unsafe on our behalf, the way `rfd` already does,
-# and every call `src/opens_with.rs` makes into them is a safe function — the
-# module compiles under `forbid` with no unsafe block in it.
-#
-# Already in the tree on this target under `winit`, `rfd`, and `arboard`, so
-# only `objc2-uniform-type-identifiers` is new. Features are named rather than
-# taken, and not for weight alone: `cargo add` takes 176 features of
-# `objc2-foundation` and rustc 1.98.0 segfaults in LLVM's debug-info emission
-# compiling that. The narrow set below is also what the rest of the tree
-# already enables.
-[target.'cfg(target_os = "macos")'.dependencies]
-# The block the notification observer below is given. Already in the tree
-# under `rfd` and `objc2-foundation`, so this compiles nothing new.
-block2 = "0.6"
-# `Retained`, which the other three return and none of them re-export.
-objc2 = { version = "0.6", default-features = false, features = ["std"] }
-# `UTType`, which turns a filename extension into a type without a file.
-objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
-# `NSWorkspace`, which names the application for a type. The feature named
-# after the crate above is what exposes the query that takes a `UTType`.
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSApplication", "NSResponder", "objc2-uniform-type-identifiers"] }
-# `NSBundle`, for what an application calls itself, and the strings and URLs
-# the other two speak in.
-# `NSFileManager` is for the two calls that let a sandboxed application replace
-# a file it was given rather than write into a directory it was not: the
-# replacement itself, and the request for somewhere to replace it from that
-# lands on the container's own volume — `NSPathUtilities` is what names that
-# second one's directory constant. `NSError` is what both report through. All
-# three are features of a crate already here, so none adds anything to the tree.
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSBundle", "NSData", "NSAppleEventManager", "NSAppleEventDescriptor", "NSNotification", "NSOperation", "NSFileManager", "NSPathUtilities", "NSError", "block2", "objc2-core-services"] }
-
 [target.'cfg(target_os = "windows")'.dependencies]
 # Reading the window's icon out of the `.ico` the installer also registers.
 # Windows takes a window icon from a resource compiled into the executable, and
@@ -146,29 +113,5 @@ windows-registry = "0.6.1"
 # carried onto an extracted content file both come from `slpc::provenance`, and a
 # test that marked a file with the code under test would be asking the library
 # whether it agrees with itself.
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dev-dependencies]
+[target.'cfg(target_os = "linux")'.dev-dependencies]
 xattr = { version = "1.6", default-features = false }
-
-# App Review refuses a binary under Guideline 2.5.1 for referencing
-# `_CGSSetWindowBackgroundBlurRadius`, a private CoreGraphics symbol nothing
-# here calls. `winit` declares it in `platform_impl/macos/ffi.rs` and
-# calls it from `WindowDelegate::set_blur`, neither behind a feature nor a `cfg`,
-# and review reads the symbol table rather than the call graph.
-#
-# A build flag was measured first and does not work: fat LTO with
-# `-Wl,-dead_strip` still carries it, the call sitting behind a runtime
-# `if attrs.blur` the optimizer will not fold.
-#
-# Upstream removed it in winit#4541 on 2026-07-23, behind a `private-apple-apis`
-# feature that is off by default, and no published release carries that yet —
-# 0.30.13 is the newest stable and 0.31.0-beta.2 predates the merge. This is that
-# change on the `v0.30.13` tag, pinned by revision so the branch cannot move
-# under it. **Delete it when a winit release carries the gate.**
-#
-# The branch is two commits and the second is why `Cargo.lock` moves by one line:
-# patching from a git repository makes that repository's other workspace members
-# candidates, and winit's tree carries `dpi` behind a `path =` that
-# `cargo publish` strips, so the first pin silently took `dpi` 0.1.1 where the
-# release resolves 0.1.2. Check the lockfile moves by one line on any re-pin.
-[patch.crates-io]
-winit = { git = "https://github.com/excelano/winit", rev = "3cfd905679da3ca241b97dea723211b580620a27" }

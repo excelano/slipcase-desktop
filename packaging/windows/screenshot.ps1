@@ -46,8 +46,8 @@
 # from the frame's top-left corner on a shot of the same size, so a coordinate
 # read off an earlier shot is the coordinate to give.
 #
-# One parameter holding an ordered list, rather than the four repeatable flags
-# `packaging/macos/screenshot.sh` has: PowerShell binds a parameter once, so a
+# One parameter holding an ordered list, rather than four repeatable flags:
+# PowerShell binds a parameter once, so a
 # second `-Click` is an error rather than a second value, and four separate
 # parameters could not say which of them came first.
 #
@@ -436,8 +436,7 @@ if (-not $still) { Refuse 'the window never stopped moving' }
 # The keys `key` knows by name. Anything else is a single character, which is
 # its own virtual key on a US layout; a name is how the ones that are not reach
 # this. Windows spells the document-wide modifier ctrl, so `cmd` is refused by
-# name rather than quietly translated - a recipe carried over from the Mac
-# should be read and converted, not assumed to mean the same thing.
+# name rather than quietly translated.
 $KEYS = @{
     'return' = 0x0D; 'enter' = 0x0D; 'tab' = 0x09; 'escape' = 0x1B; 'esc' = 0x1B
     'space' = 0x20; 'backspace' = 0x08; 'delete' = 0x2E; 'home' = 0x24; 'end' = 0x23
@@ -464,7 +463,7 @@ function Send-Key([string] $name) {
     $mods = @()
     foreach ($m in @($parts | Select-Object -SkipLast 1)) {
         if ($m -eq 'cmd' -or $m -eq 'command') {
-            Refuse "key '$name': Windows has no cmd - the modifier here is ctrl, and a recipe carried over from the Mac wants reading rather than translating"
+            Refuse "key '$name': Windows has no cmd - the modifier here is ctrl"
         }
         if (-not $MODIFIERS.ContainsKey($m)) { Refuse "key '$name': no modifier called '$m'" }
         $mods += $MODIFIERS[$m]

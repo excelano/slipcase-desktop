@@ -1,9 +1,8 @@
 # Submission notes
 
 What a store submission needs from a person and no file supplies. The listing
-text is `store-listing.toml`, Apple's Notes for Review and Microsoft's Notes for
-certification are its `apple-review-notes` and `microsoft-review-notes`, and what
-a release changed is `release-notes.toml`; the release apps push all of them. A
+text is `store-listing.toml`, the Notes for certification are its
+`microsoft-review-notes`, and what a release changed is `release-notes.toml`; the release apps push all of them. A
 field edited here reaches nobody.
 
 ## Capability justification
@@ -25,18 +24,13 @@ answer against the product. 500 characters, newlines counted.
                               repository carries the license
     Privacy policy            https://excelano.com/legal/#slipcase
     Age rating                no objectionable content of any kind
-    App Privacy (Apple)       Data Not Collected
     Export compliance         no encryption; it makes no network request
                               and implements no cryptography
-    Price                     USD 0.99 on the Mac App Store; free on the
-                              Microsoft Store
+    Price                     free
 
 ## Screenshots
 
-Taken by `shots-winstore` and `shots-macstore` from the recipes in
-`windows/shots.ps1` and `macos/shots.sh`, over the containers
-`demo-container.sh` builds, in each listing language. The Microsoft set is a
-container at rest and the same container marked as downloaded, light then dark.
-The Mac set shows the application in use: a value being edited, the container
-that arrived from elsewhere, the kind menu open, and the edit again in dark.
-Light leads on both, because both platforms run apps light by default.
+Taken by `shots-winstore` from the recipe in `windows/shots.ps1`, over the
+containers `demo-container.sh` builds, in each listing language: a container at
+rest and the same container marked as downloaded, light then dark. Light leads
+because Windows runs apps light by default.

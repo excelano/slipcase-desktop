@@ -11,7 +11,7 @@
 //! a regression.** It resolves the path first, so a container reached through a
 //! symbolic link is replaced rather than the link; it takes the replacement's
 //! permissions from the file being replaced rather than from the umask; and its
-//! `commit` carries the platform's mark — Mark of the Web, `com.apple.quarantine`
+//! `commit` carries the platform's mark — Mark of the Web on Windows
 //! — onto the replacement *before* the rename, failing the commit if it cannot,
 //! so a marked container is never replaced by an unmarked one.
 //!

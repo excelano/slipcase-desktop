@@ -3,11 +3,11 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 //
-//! DESIGN §9. A notification carrying actions is the baseline and exists on all
-//! three platforms; the command line is the floor beneath it. This is the trait
+//! DESIGN §9. A notification carrying actions is the baseline and exists on
+//! both platforms; the command line is the floor beneath it. This is the trait
 //! both sit behind, so the engine can narrate and ask without knowing which of
-//! the two is listening, and so the tray — an enhancement on the two platforms
-//! that have one — joins later without the engine noticing.
+//! the two is listening, and so the tray — an enhancement where there is
+//! one — joins later without the engine noticing.
 //!
 //! **An answer arrives long after the question, or never at all.** A
 //! notification with buttons sits in the message list until somebody comes back
@@ -138,8 +138,8 @@ pub enum Chosen {
 
 /// The standing list of what is open.
 ///
-/// DESIGN §12 gives this a tray icon on Windows, a menu bar item on macOS and
-/// the command line on Linux — which is why doing nothing is a complete
+/// DESIGN §12 gives this a tray icon on Windows and the command line on Linux
+/// — which is why doing nothing is a complete
 /// implementation and [`Nowhere`] is one. DESIGN §9 says the tray joins later
 /// without the engine noticing, and not noticing is what this trait is for: the
 /// loop hands it lines it was going to format anyway and asks what came back.
@@ -258,7 +258,7 @@ impl Report {
 ///
 /// The set is DESIGN §6.3's: write-back, discard, and reveal-the-folder. It is
 /// deliberately small, because every member has to be expressible as a button
-/// on all three platforms and as a verb on the command line.
+/// on both platforms and as a verb on the command line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
     /// Put the content file back into its container.

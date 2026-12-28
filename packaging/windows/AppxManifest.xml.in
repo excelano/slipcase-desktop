@@ -14,7 +14,7 @@
 
   @VERSION_APPX@ is what `packaging/version.sh` prints when asked for the appx
   spelling: four parts with the fourth always 0, which the Store requires. It is a different shape from the crate
-  version and from what macOS wants, which is why one script answers all three.
+  version, which is why one script answers both.
 
   WHAT IS DECIDED HERE
 

@@ -8,7 +8,6 @@
 
 pub mod opens_with;
 pub mod session;
-mod staging;
 
 /// The messages this application draws, in the language the desktop asks for.
 ///
@@ -79,9 +78,7 @@ impl flyleaf::Policy for RequiredKeys {
     ///
     /// Found by hand on Windows on 2026-08-29 against
     /// `accept/content-file-name-bidi-override`, while running the card's item 3 —
-    /// which asks about the card, so macOS and Linux had both ticked it without
-    /// looking two rows down. The code is shared and all three platforms had
-    /// this.
+    /// which asks about the card and not the row two below it.
     fn display_protected<'a>(&self, value: &'a str) -> std::borrow::Cow<'a, str> {
         slpc::display_name(value)
     }
@@ -342,8 +339,7 @@ pub fn create(content: &Path, into: &Path, watch: &Watch) -> slpc::Result<Create
     // of a file it had gated. The mark is carried here so that the round trip
     // through a container is not a way to remove one.
     //
-    // Not fatal, which is `staging.rs`'s decision for the same question and for
-    // the same reason: `carry` refuses when the copy would be ungated where the
+    // Not fatal: `carry` refuses when the copy would be ungated where the
     // original was gated, and that rule is written for a content file about to
     // be handed to the system. This is a container, and what opens a container
     // is this application, which reports provenance rather than acting on it.
@@ -768,7 +764,7 @@ impl Opened {
             return Ok(Saved::Busy);
         };
 
-        let mut destination = staging::Staged::over(&self.path)?;
+        let mut destination = slpc::Destination::in_place(&self.path)?;
         {
             let source = std::fs::File::open(&self.path)?;
             let mut repack = slpc::Repack::new(source);
@@ -1562,6 +1558,33 @@ mod replacement_tests {
             !out.exists(),
             "a part-written file is one somebody finds later"
         );
+    }
+
+    /// Catches a save that replaces a container with one other people can read:
+    /// a file made afresh takes the umask's permissions and not the container's.
+    #[cfg(unix)]
+    #[test]
+    fn a_save_keeps_the_permissions_the_container_had() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let container = packed(dir.path(), "title = \"private\"\n", "report.pdf", b"old");
+        // No umask hands out 0600, so this cannot pass by coincidence.
+        std::fs::set_permissions(&container, std::fs::Permissions::from_mode(0o600))
+            .expect("makes the container private");
+        let new = dir.path().join("report.pdf");
+        std::fs::write(&new, b"new").expect("writes");
+
+        let saved = Opened::open(&container)
+            .save(Some(&new), &dir.path().join("locks"))
+            .expect("saves");
+
+        assert!(matches!(saved, Saved::Written));
+        let mode = std::fs::metadata(&container)
+            .expect("reads")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     /// Replacing the content file under a new name moves `content.file` with

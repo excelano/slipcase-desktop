@@ -1,8 +1,7 @@
 //! Ask the platform what would open a content file of a given name.
 //!
 //! The card's answer without a window around it, so the question can be tried
-//! on a machine before there is a container to try it with. Slice 11 has macOS
-//! and Windows to implement and this is where they get exercised.
+//! on a machine before there is a container to try it with.
 //
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)

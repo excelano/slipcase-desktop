@@ -47,15 +47,6 @@ impl Launcher for Host {
     }
 }
 
-/// `open`, which consults `com.apple.quarantine` on the way, so the mark
-/// carried onto the content file at extraction is what raises the warning.
-#[cfg(target_os = "macos")]
-impl Launcher for Host {
-    fn launch(&self, content_path: &Path) -> io::Result<()> {
-        spawn_detached("open", content_path)
-    }
-}
-
 /// `ShellExecuteEx` with the default verb, which is what a double-click runs.
 ///
 /// The zone check is the point of this arm, and it is switched on by *not*
@@ -123,8 +114,8 @@ mod shell {
     //! **Not measured, and it needs a person at a desktop:** that the warning is
     //! actually shown for a marked content file. Nothing automated can watch a modal
     //! dialog, and the suite never reaches this function: the recording launcher
-    //! in `platform::testing` is what every test launches through, on all three
-    //! platforms.
+    //! in `platform::testing` is what every test launches through, on every
+    //! platform.
     //! `packaging/README.md` is where a run of it belongs once there is one.
     //!
     //! ## Why a thread
@@ -311,7 +302,7 @@ mod shell {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 impl Launcher for Host {
     fn launch(&self, _content_path: &Path) -> io::Result<()> {
         Err(io::Error::new(

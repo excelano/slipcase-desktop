@@ -50,8 +50,7 @@ would do what forty lines of registry writes do. `packaging/linux` is a pair of
 shell scripts for the same reason, and these two are its counterpart, argument
 for argument.
 
-**The channel is the Microsoft Store**, taken for the reason macOS took the Mac
-App Store: a person who has been sent a container double-clicks it, Windows
+**The channel is the Microsoft Store**, because a person who has been sent a container double-clicks it, Windows
 offers to search the Store by file type, and outside the Store that search
 returns nothing. The Store takes MSIX and WiX builds MSI, so the channel does
 not revive WiX. The two scripts stay as well: they are the per-user,
@@ -237,7 +236,7 @@ Windows has no step that would rasterize the SVG for either purpose.
 it. The reasons for MSIX and for keeping the two scripts are above.
 
 **Signing stops being optional.** The shell will not accept an unsigned MSIX, so
-unlike macOS there is no unsigned build-and-test loop here. The Store signs what
+there is no unsigned build-and-test loop here. The Store signs what
 it distributes, so the package that goes up is unsigned and the throwaway-signed
 copy is only for installing locally. The two must come from one staging
 tree with no rebuild between, because a rebuild of identical source produces a

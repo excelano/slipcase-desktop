@@ -4,11 +4,8 @@
 #
 # `submission-notes.md` described this container in prose — a real one-page PDF, a
 # flyleaf document rich enough to exercise every renderer — and said rebuilding
-# it was a few lines. It was not in the repository, so the four Windows
-# screenshots could not be reproduced anywhere, macOS was about to invent a
-# second container for its own, and the website would have invented a third.
-# Three demonstrations of the same application that do not look alike is not a
-# thing to discover after two listings are live.
+# it was a few lines. It was not in the repository, so the Windows screenshots
+# could not be reproduced anywhere and the website would have invented its own.
 #
 #   ./packaging/demo-container.sh                    # writes ./dist/demo.pdf.slpc
 #   ./packaging/demo-container.sh --out DIR
@@ -18,7 +15,7 @@
 #
 #   & "$env:ProgramFiles\Git\bin\bash.exe" packaging/demo-container.sh
 #
-# It needs Info-ZIP's `zip`, which is on macOS and every Linux desktop and is
+# It needs Info-ZIP's `zip`, which is on every Linux desktop and is
 # *not* part of Git for Windows: that ships `unzip` and no `zip` at all, which
 # is how a hosted runner reached this script and stopped at `no zip on PATH`.
 # On Windows it comes from `choco install zip`. `7z` is on the runner and is not
@@ -237,8 +234,8 @@ rm -f "$out"
 
 # **The archive's two timestamps are pinned, so this is the same file
 # everywhere.** Without this the container records the moment it was built, and
-# the Windows screenshots, the macOS screenshots, the website download and a
-# certification tester's copy would be four files with four hashes — which the
+# the Windows screenshots, the website download and a
+# certification tester's copy would be three files with three hashes — which the
 # header above claimed was fine and it is not, now that the store submission
 # points a reviewer at a URL and says it is what the pictures show.
 #
@@ -256,7 +253,7 @@ touch -d '2026-04-30T09:15:00Z' \
 
 # The flyleaf first, which is the order every other container this project
 # builds uses, and `zip -X` so no extra fields carry this machine's identity
-# into a file that goes in two store listings.
+# into a file a store listing shows.
 ( cd "$stage" && TZ=UTC zip -q -X "$out" slipcase.flyleaf.toml "$content" )
 
 echo "built $out"
@@ -265,5 +262,4 @@ echo "  flyleaf   $(grep -c . < "${stage}/slipcase.flyleaf.toml") non-empty line
 echo
 echo "for the 'arrived from elsewhere' screenshot, mark a copy the way a download would:"
 echo "  Linux    setfattr -n user.xdg.origin.url -v https://example.invalid/q2 <copy>"
-echo "  macOS    xattr -w com.apple.quarantine '0083;68ae0000;Safari;' <copy>"
 echo "  Windows  Add-Content -Path <copy>:Zone.Identifier -Value \"[ZoneTransfer]\`nZoneId=3\""

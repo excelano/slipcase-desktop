@@ -6,7 +6,7 @@
 //! Open and validate, decide, extract, mark, launch, watch, write back, close.
 //! Everything security-relevant that this tool does happens on the path through
 //! [`open`], which is what DESIGN §8 means by the engine being one body of code
-//! on three platforms.
+//! on every platform.
 //!
 //! **The policy check is here and immediately before the launch.** DESIGN §10
 //! says enforcement lives in the launch path: a value read at startup, held
@@ -112,12 +112,8 @@ pub enum Closed {
     /// on this path is noticing the application's last save when it happens,
     /// rather than leaving the question until somebody next opens a container.
     ///
-    /// Boxed because of what the watch weighs on macOS. The first time the
-    /// gate ran on a Mac, 2026-09-07, clippy refused this enum for a variant
-    /// carrying nothing beside one carrying 256 bytes, and `size_of` put the
-    /// numbers on it there: `Lingering` 256, of which `Watch` is 144, of which
-    /// the platform's watcher is 128. A close is not a hot path, so the
-    /// indirection costs nothing anybody would notice.
+    /// Boxed because a watch is large beside a variant that holds nothing. A
+    /// close is not a hot path, so the indirection costs nothing.
     LeftForRecovery(Box<Lingering>),
 }
 
@@ -330,7 +326,7 @@ impl Opened {
     /// it in here is what stops that one being dropped on the floor. No save is
     /// known to have been lost to the earlier version — every save measured
     /// emits more than one event, and the next drain collects the rest — but it
-    /// relied on that being true of every application on three platforms, which
+    /// relied on that being true of every application on every platform, which
     /// is not a thing this code is in a position to know.
     fn pump_including(&mut self, first: Option<Change>) -> Result<bool, writeback::Error> {
         let mut content_changed = first == Some(Change::Content);

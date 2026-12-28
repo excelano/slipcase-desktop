@@ -26,7 +26,6 @@ amends it. `DESIGN.md` here is the authority on the application.
     cargo run --example corpus -- /path/to/slipcase/conformance   # a command, never a test
     ./packaging/linux/check-libraries.sh               # needs a display
     ./packaging/debian/build-deb.sh && ./packaging/debian/check-upgrade.sh
-    ./packaging/macos/build-app.sh
     powershell -ExecutionPolicy Bypass -File packaging\windows\check-imports.ps1
     ./po/update-po.sh                 # after changing any sentence a person reads
     ./po/pseudo.sh                    # then a debug build with POTEXT_LANG=en-x-pseudo
@@ -40,17 +39,13 @@ Releases: the apps in excelano/shipping, run from this directory. There is no re
 Stay inside your own platform's arm: its `#[cfg]` arm of `src/opens_with.rs` and its directory
 under `packaging/`. Reviewing another platform's arm
 is worth doing and is how the worst defects here were found; what you cannot settle from
-here goes to David rather than into a guess. `src/lib.rs` is `forbid(unsafe_code)` and does
-not move; `src/main.rs` is `deny`, lifted for `src/opened_document.rs` alone, where macOS
-delivers a double-clicked container as an Apple Event. A second such module is David's
-decision. Nothing in this crate compiles C, and the check is always the artifact rather
+here goes to David rather than into a guess. The platforms are Windows and Linux; code for a
+Mac is on the `macos` branch and does not come back here without David asking. `src/lib.rs`
+and `src/main.rs` are `forbid(unsafe_code)` and do not move. Nothing in this crate compiles C, and the check is always the artifact rather
 than the manifest — `cargo tree -i cc` is non-empty and always will be
 (`~/notes/pure_rust_preference.md`). Each platform has its own artifact check because each
-had the same defect: `check-imports.ps1` walks the PE import table, `check-libraries.sh`
-reads `/proc/PID/maps` under both display backends, and `build-app.sh` refuses a symbol no
-public framework header declares. A `cargo update` or an `eframe` bump that moves winit off
-the version `[patch.crates-io]` pins stops the patch applying, which is the moment to check whether the release it
-lands on carries the `private-apple-apis` gate. No table maps filenames to types: what the
+had the same defect: `check-imports.ps1` walks the PE import table and `check-libraries.sh`
+reads `/proc/PID/maps` under both display backends. No table maps filenames to types: what the
 card says about a content file is what the platform said, and where it will not answer the card
 says nothing (`DESIGN.md` §3). Every test's doc comment says what defect it would catch,
 and a new test is broken deliberately once to watch it fail.
@@ -63,8 +58,8 @@ there are written back into the container. No flyleaf UI, no preview, no contain
 browsing. The engine is `src/lib.rs` and its modules, with no dependency on how the tool
 presents itself; `src/main.rs` is the command line over it, which DESIGN §9 keeps as the
 floor beneath the notifications and the tray. Every security-relevant decision —
-validation, policy, the launch path, the write-back — lives in the engine, once, for all
-three platforms. `DESIGN.md` is the reasoning.
+validation, policy, the launch path, the write-back — lives in the engine, once, for every
+platform. `DESIGN.md` is the reasoning.
 
 **The verdict comes from the tool, never from its output.** Take the status from the
 command: a pipeline through `grep` and `head` reports the first test binary's result and

@@ -2,10 +2,8 @@
 # executables, the tray's icons, the manifest with the identity and the version substituted into
 # it, and the five images the manifest names.
 #
-# `packaging/macos/build-app.sh` is the model, and the rule it works to is the
-# one that matters here: refuse loudly rather than produce something subtly
-# wrong. A bundle quietly missing an architecture, or a package quietly built
-# from a debug binary, says nothing at the moment it is made and everything
+# The rule it works to: refuse loudly rather than produce something subtly
+# wrong. A package quietly built from a debug binary says nothing at the moment it is made and everything
 # days later. Every check below exists because the thing it checks cannot be
 # seen by looking at the finished package.
 #

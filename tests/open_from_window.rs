@@ -7,7 +7,7 @@
 //! points the real program at a temporary world, with no session bus and a
 //! launcher that opens nothing, and leaves its process id behind so that the
 //! instance can be ended with the test.
-#![cfg(all(unix, not(target_os = "macos")))]
+#![cfg(target_os = "linux")]
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;

@@ -7,8 +7,8 @@
 //! calls one of the three things that make write-back detection hard. A serious
 //! editor saves by writing a temporary sibling and renaming it over the target,
 //! so a watcher registered on the content file loses its handle on the first
-//! save and never fires again. `notify` will watch a directory on all three
-//! platforms, but only if it is asked to.
+//! save and never fires again. `notify` will watch a directory on every
+//! platform, but only if it is asked to.
 //!
 //! ## The sibling signal
 //!
@@ -387,21 +387,8 @@ mod tests {
         // three repacks and would have produced more had the session stayed
         // open.
         //
-        // **The read has to be told apart from the setup, and only after the
-        // watch is quiet.** FSEvents is path-based and replays: registering a
-        // watch delivers the events that just happened to the directory,
-        // including the tempdir appearing and the `write` below, at the
-        // platform's own latency rather than before this returns. Measured on
-        // an Apple silicon runner 2026-09-07, the third run in a loop: the
-        // setup arrived as `[SiblingAppeared, Content, Content]` inside the
-        // window and read as the read. inotify and ReadDirectoryChangesW
-        // deliver only what follows registration and never showed it. So the
-        // watch is drained until it goes quiet, which absorbs the replay on
-        // every platform, and only what the read then produces is measured —
-        // which is nothing: probed five times on that platform, a settled read
-        // produced no `Content`, because a read is `Access` and `EventKind::of`
-        // discards it. The earlier version had no settle and asserted against
-        // the whole window, so it was measuring the notifier.
+        // The watch is drained until it goes quiet, so that only what the read
+        // produces is measured and not the setup before it.
         let tmp = tempfile::tempdir().unwrap();
         let content_path = tmp.path().join("report.pdf");
         std::fs::write(&content_path, b"first").unwrap();
@@ -409,7 +396,7 @@ mod tests {
         let watch = Watch::on(tmp.path(), "report.pdf").unwrap();
 
         // Quiet is nothing for 400ms, capped so a notifier that never falls
-        // silent cannot hang the suite. The replay is what is being waited out.
+        // silent cannot hang the suite.
         let cap = std::time::Instant::now() + Duration::from_secs(5);
         while watch.next_change(Duration::from_millis(400)).is_some()
             && std::time::Instant::now() < cap
