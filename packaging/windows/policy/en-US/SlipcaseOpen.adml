@@ -20,8 +20,8 @@
                            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                            revision="1.0" schemaVersion="1.0"
                            xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
-  <displayName>Slipcase Open</displayName>
-  <description>Settings for Slipcase Open, which opens the content file of a Slipcase container in whatever application handles that kind of file.</description>
+  <displayName>Slipcase</displayName>
+  <description>Settings for Slipcase, which opens the content file of a Slipcase container in whatever application handles that kind of file.</description>
 
   <resources>
     <stringTable>
@@ -31,15 +31,15 @@
 
       <string id="Cat_Excelano">Excelano</string>
       <string id="Cat_Slipcase">Slipcase</string>
-      <string id="Cat_Open">Slipcase Open</string>
-      <string id="Cat_Open_Help">Settings for Slipcase Open.
+      <string id="Cat_Open">Opening documents</string>
+      <string id="Cat_Open_Help">Settings for Slipcase.
 
-Slipcase Open extracts the content file of a .slpc container, hands it to whichever application is registered for that kind of file, and writes edits back into the container when the file is saved.
+Slipcase extracts the content file of a .slpc container, hands it to whichever application is registered for that kind of file, and writes edits back into the container when the file is saved.
 
 Settings applied here take precedence over anything a user sets. Machine settings take precedence over user settings.</string>
 
       <string id="AllowedExtensions">Content file types that may be opened</string>
-      <string id="AllowedExtensions_Help">Controls which content file types Slipcase Open will hand to another application.
+      <string id="AllowedExtensions_Help">Controls which content file types Slipcase will hand to another application.
 
 Enter one extension per line, without a leading dot and in lower case. For example:
 
@@ -54,7 +54,7 @@ If you disable or do not configure this policy, the application's built-in set a
 This is a guardrail against mistakes and social engineering on the convenient path, and it is not a security boundary. A container is an ordinary ZIP archive, so anybody who can read one can extract its content file with tools they already have. Application control — AppLocker, Windows Defender Application Control, or an equivalent — is the boundary.</string>
 
       <string id="DeniedExtensions">Content file types that may never be opened</string>
-      <string id="DeniedExtensions_Help">Lists content file types Slipcase Open will refuse, whatever else permits them.
+      <string id="DeniedExtensions_Help">Lists content file types Slipcase will refuse, whatever else permits them.
 
 Enter one extension per line, without a leading dot and in lower case.
 
@@ -62,7 +62,7 @@ A type listed here is refused even if the allow list above names it, and even if
 
 If you disable or do not configure this policy, nothing is denied outright and the allow list decides.
 
-Note that Slipcase Open already refuses, regardless of any setting here, a content file whose contents are an executable image or a script while its name claims otherwise, and a content file with no extension at all.</string>
+Note that Slipcase already refuses, regardless of any setting here, a content file whose contents are an executable image or a script while its name claims otherwise, and a content file with no extension at all.</string>
 
       <string id="UserMayExtend">Allow users to change these settings</string>
       <string id="UserMayExtend_Help">Controls whether a user's own settings are consulted.
@@ -81,7 +81,7 @@ If you enable this policy, every save is confirmed before the container is rewri
 If you disable or do not configure this policy, a save is written back without asking. The rewrite is atomic, so a container is never left half-written, and the application reports that a write-back happened.</string>
 
       <string id="Notify">How much the application says</string>
-      <string id="Notify_Help">Controls how much Slipcase Open reports without being asked.
+      <string id="Notify_Help">Controls how much Slipcase reports without being asked.
 
 Important, the default, keeps warnings, failures, questions, and the answer to anything the person just did, while dropping what happens on its own — so the first write-back of a session is announced and the rest are quiet.
 

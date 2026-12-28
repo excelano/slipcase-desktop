@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Group Policy definitions for Slipcase Open.
+  Group Policy definitions for Slipcase.
 
   DESIGN §10 puts machine and user policy in the `Policies` subtree, which is
   access-controlled against standard users and which Group Policy cleans up when

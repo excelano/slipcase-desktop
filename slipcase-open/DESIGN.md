@@ -647,6 +647,7 @@ precedence over `~/.config`.
 | Deny list | Always wins, regardless of every other setting |
 | Confirm each write-back | Off by default; on for archival use (§6.2) |
 | How much is said | A threshold on §9's weights, not a list of switches; see below |
+| What a double-click opens | The content file or the flyleaf window. A preference rather than a control, so an explicit verb still does what it says; the window's checkbox writes the user's own value and is locked where a policy sets it |
 
 There is no setting for the extensionless case. A content file the platform has
 no registration for is refused whatever the lists say (§5.1), because the dialog
@@ -691,7 +692,7 @@ container. So there is no correctness reason to intervene.
 
 The reason to keep it off by default is judgment rather than correctness. A
 nested container is usually somebody having packed one by mistake, or an
-archival wrapper, and neither wants an automatic recursive open; the viewer is
+archival wrapper, and neither wants an automatic recursive open; the window is
 the better answer for looking at one. It stays allowlistable for the archival
 user who nests deliberately, and the refusal says the content file is itself a
 container and names both options.
