@@ -179,6 +179,19 @@ impl Resident {
     /// against it is somebody seeing what happened while the container is still
     /// in front of them. So the report is `ordinary` rather than `routine`: no
     /// setting drops it.
+    /// Put back every edit a stopped instance left whose container has not
+    /// moved. A question is left for the open that needs it answered.
+    pub fn put_back_what_was_left(&mut self, outside: &Outside<'_>) {
+        let Ok(left) = session::scan(&self.root) else {
+            return;
+        };
+        for session in left {
+            if recover::state(&session).course() == recover::Course::WriteBack {
+                self.put_it_back(session, outside);
+            }
+        }
+    }
+
     fn put_it_back(&mut self, mut session: Session, outside: &Outside<'_>) {
         let name = slpc::display_name(&session.record().content_name).into_owned();
         let into = slpc::display_path(&session.record().container);
@@ -194,7 +207,17 @@ impl Resident {
                         "It had been edited after the session holding it stopped.",
                     )),
                 );
-                let _ = session.remove();
+                // An application still in the directory has a next save to
+                // land somewhere. Once it is done, this is an unchanged
+                // leftover, and swept as one.
+                if !crate::watch::siblings_present(
+                    &session.content_dir(),
+                    &session.record().content_name,
+                )
+                .unwrap_or(true)
+                {
+                    let _ = session.remove();
+                }
             }
             Err(e) => {
                 // The session stays, which is what makes a second attempt
@@ -943,7 +966,8 @@ impl Resident {
 }
 
 /// The name `list` prints and `close` takes back.
-fn id_of(s: &Session) -> String {
+#[must_use]
+pub fn id_of(s: &Session) -> String {
     s.dir()
         .file_name()
         .map_or_else(|| "?".to_string(), |n| n.to_string_lossy().into_owned())
@@ -1228,6 +1252,13 @@ mod tests {
         left
     }
 
+    fn content_of(c: &Path) -> Vec<u8> {
+        let mut held = Vec::new();
+        let mut opened = slpc::Container::open(c).unwrap();
+        std::io::Read::read_to_end(&mut opened.content().unwrap(), &mut held).unwrap();
+        held
+    }
+
     /// What `a_diverged_session` leaves in the container, for the tests that
     /// have to say what the container holds afterwards.
     const SOMEBODY_ELSE: &[u8] = b"what somebody else put there in the meantime";
@@ -1242,6 +1273,42 @@ mod tests {
         let left = a_crashed_session(root, c, name, edit);
         container(c.parent().unwrap(), name, SOMEBODY_ELSE);
         left
+    }
+
+    /// Catches an edit that waits in its session until somebody happens to
+    /// open that same container again.
+    #[test]
+    fn a_new_instance_puts_back_the_edits_another_left() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let ours = container(tmp.path(), "ours.pdf", b"first");
+        a_crashed_session(&root, &ours, "ours.pdf", b"edited");
+        let both = container(tmp.path(), "both.pdf", b"first");
+        let conflict = a_diverged_session(&root, &both, "both.pdf", b"edited too");
+
+        Resident::new(&root).put_back_what_was_left(&World::new().outside());
+
+        assert_eq!(content_of(&ours), b"edited");
+        assert_eq!(content_of(&both), SOMEBODY_ELSE, "a conflict is a question");
+        let left = session::scan(&root).unwrap();
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert_eq!(left[0].dir(), conflict.dir());
+    }
+
+    /// Catches a working copy taken away from an application that still has it
+    /// open, whose next save would then have nowhere to land.
+    #[test]
+    fn an_edit_put_back_under_a_working_application_keeps_its_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let left = a_crashed_session(&root, &c, "report.pdf", b"edited");
+        fs::write(left.content_dir().join(".~lock.report.pdf#"), b"").unwrap();
+
+        Resident::new(&root).put_back_what_was_left(&World::new().outside());
+
+        assert_eq!(content_of(&c), b"edited");
+        assert!(left.content_path().is_file());
     }
 
     #[test]

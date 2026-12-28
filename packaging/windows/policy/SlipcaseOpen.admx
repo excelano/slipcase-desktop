@@ -121,15 +121,6 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
 
-    <policy name="ConfirmEachWriteBack" class="Both" displayName="$(string.ConfirmEachWriteBack)"
-            explainText="$(string.ConfirmEachWriteBack_Help)"
-            key="SOFTWARE\Policies\Excelano\Slipcase\Open" valueName="confirm_each_write_back">
-      <parentCategory ref="Open" />
-      <supportedOn ref="SUPPORTED_SlipcaseOpen_0_1_4" />
-      <enabledValue><decimal value="1" /></enabledValue>
-      <disabledValue><decimal value="0" /></disabledValue>
-    </policy>
-
     <policy name="Notify" class="Both" displayName="$(string.Notify)"
             explainText="$(string.Notify_Help)"
             key="SOFTWARE\Policies\Excelano\Slipcase\Open"

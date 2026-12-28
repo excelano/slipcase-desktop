@@ -73,13 +73,6 @@ If you disable this policy, the user's own settings are ignored entirely and onl
 
 If you do not configure this policy, the user's own settings are consulted.</string>
 
-      <string id="ConfirmEachWriteBack">Confirm every write-back</string>
-      <string id="ConfirmEachWriteBack_Help">Controls whether the person is asked before each edit is written back into its container.
-
-If you enable this policy, every save is confirmed before the container is rewritten. This suits archival work, where a container is a record and an unintended change to one matters more than the friction of confirming.
-
-If you disable or do not configure this policy, a save is written back without asking. The rewrite is atomic, so a container is never left half-written, and the application reports that a write-back happened.</string>
-
       <string id="Notify">How much the application says</string>
       <string id="Notify_Help">Controls how much Slipcase reports without being asked.
 

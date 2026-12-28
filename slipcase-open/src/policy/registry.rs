@@ -27,7 +27,7 @@
 //! | `notify` | `REG_SZ` | `important` or `everything` |
 //! | `double_click` | `REG_SZ` | `content` or `flyleaf` |
 //! | `user_may_extend` | `REG_DWORD` | 0 or 1 |
-//! | `confirm_each_write_back` | `REG_DWORD` | 0 or 1 |
+//! | `confirm_each_write_back` | `REG_DWORD` | 0 or 1, not acted on |
 //!
 //! The names and the spellings are the ones `packaging/linux/open.toml` uses,
 //! deliberately: an administrator who has read the documentation for one
@@ -382,14 +382,14 @@ mod tests {
         );
     }
 
-    /// Every value the reader understands, which is the set the ADMX must write
-    /// and no other.
-    const EVERY_VALUE: [&str; 7] = [
+    /// Every value that governs something, which is the set the ADMX must write
+    /// and no other. `confirm_each_write_back` is read, is not acted on, and is
+    /// therefore not offered to an administrator.
+    const EVERY_VALUE: [&str; 6] = [
         "allowed",
         "mode",
         "denied",
         "user_may_extend",
-        "confirm_each_write_back",
         "notify",
         "double_click",
     ];

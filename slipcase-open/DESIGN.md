@@ -276,8 +276,9 @@ protection. A user who chooses to go ahead should still not lose the save.
 
 **Individual write-backs during a session are not confirmed by default.** A
 repack is atomic (§7) and unremarkable, and a prompt on every save is friction
-for the common case. Per-write confirmation is a setting for the archival
-audience, off by default.
+for the common case. `confirm_each_write_back` is reserved for an archival
+audience: the key is accepted, nothing acts on it, and an open says so where it
+is set.
 
 ### 6.3 Recovery puts back an edit whose container has not moved
 
@@ -286,6 +287,9 @@ session record are still on disk. The ZIP central directory already stores a
 CRC-32 for the content member, so recovery computes the CRC of the extracted
 content file and compares. Equal means nothing was lost: clean up and say
 nothing.
+
+An instance does this for every session it finds when it starts, whichever
+container it was started for. A question waits until its own container is opened.
 
 Different means an edit never landed, and what to do about it depends on
 something the comparison cannot see: which side moved. If the container is still
@@ -645,7 +649,7 @@ precedence over `~/.config`.
 | User may extend | Whether the user's own additions are honored at all |
 | Replace vs. append | Must be explicit. An administrator who sets a list expecting it to be exhaustive, and instead gets it unioned with the defaults, has a silent hole |
 | Deny list | Always wins, regardless of every other setting |
-| Confirm each write-back | Off by default; on for archival use (§6.2) |
+| Confirm each write-back | Accepted and not acted on, and said so where it is set (§6.2) |
 | How much is said | A threshold on §9's weights, not a list of switches; see below |
 | What a double-click opens | The content file or the flyleaf window. A preference rather than a control, so an explicit verb still does what it says; the window's checkbox writes the user's own value and is locked where a policy sets it |
 

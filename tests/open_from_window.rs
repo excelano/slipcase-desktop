@@ -14,7 +14,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use slipcase_desktop::session::{refused, start_with};
+use slipcase_desktop::session::{close_through, refused, start_with};
 
 struct World {
     dir: tempfile::TempDir,
@@ -132,6 +132,44 @@ fn an_edit_made_after_the_window_closed_reaches_the_container() {
         assert!(Instant::now() < deadline, "the edit never landed");
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// The defect this catches is a container that can never have its content file
+/// replaced again once it was opened, because nothing in the window ends the
+/// session.
+#[test]
+fn closing_from_the_window_ends_the_session_and_keeps_the_edit() {
+    let world = World::new();
+    let c = world.container(OsStr::new("report.txt.slpc"), "report.txt");
+    start_with(&world.program(), &c).unwrap();
+    let session = world.session_on(&c).unwrap();
+    std::fs::write(session.content_path(), b"edited").unwrap();
+
+    let sessions = world.dir.path().join("state/slipcase-open/sessions");
+    let door = world.dir.path().join("run/slipcase-open/front-door");
+    close_through(&door, &sessions, &c).unwrap();
+
+    assert!(world.session_on(&c).is_none());
+    let mut kept = Vec::new();
+    let mut container = slpc::Container::open(&c).unwrap();
+    std::io::Read::read_to_end(&mut container.content().unwrap(), &mut kept).unwrap();
+    assert_eq!(kept, b"edited");
+}
+
+/// The defect this catches is "Session closed" said of a document its
+/// application still has open, and the replacement refused straight after.
+#[test]
+fn closing_under_a_working_application_says_it_is_still_open() {
+    let world = World::new();
+    let c = world.container(OsStr::new("report.txt.slpc"), "report.txt");
+    start_with(&world.program(), &c).unwrap();
+    let session = world.session_on(&c).unwrap();
+    std::fs::write(session.content_dir().join(".~lock.report.txt#"), b"").unwrap();
+
+    let sessions = world.dir.path().join("state/slipcase-open/sessions");
+    let door = world.dir.path().join("run/slipcase-open/front-door");
+    let said = close_through(&door, &sessions, &c).unwrap_err();
+    assert!(said.contains("application still has"), "{said}");
 }
 
 /// Paths reach the program as they are, whatever is in them.

@@ -72,7 +72,7 @@ A single window.
 
 **Showing a container asks for focus on Open**, so a double-click followed by Enter is all the interaction takes. The focus is asked for once and only where the button is enabled: every frame would pin it there and leave the tree and the Save unreachable from the keyboard, and a focus ring on a disabled button says press me about a button that cannot be pressed. The window never opens a content file without being asked.
 
-**Open hands the container to `slipcase-open`**, so one engine decides what may be opened, whichever way somebody asked. A content file policy refuses is refused in the card with the reason, and Extract still works on it: the allowlist is about opening, and extracting launches nothing. While a session holds the content file, the card says so and offers no Replace.
+**Open hands the container to `slipcase-open`**, so one engine decides what may be opened, whichever way somebody asked. A content file policy refuses is refused in the card with the reason, and Extract still works on it: the allowlist is about opening, and extracting launches nothing. While a session holds the content file, Replace is refused with the reason, and the bar offers to close the session, which writes back what it has.
 
 **What a double-click opens is a checkbox in the bar.** It writes the `double_click` setting `slipcase-open` reads (`slipcase-open §10`), and shows what the settings add up to rather than what was last pressed. Where an administrator has settled it, it is drawn and cannot be changed.
 

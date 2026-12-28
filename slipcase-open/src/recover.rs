@@ -249,20 +249,48 @@ pub fn state(session: &Session) -> State {
     }
 }
 
-/// Whether a session has a use for this container that replacing its content
-/// file would undo: an edit not yet written back, or an application that may
-/// still have the file open. An unedited session counts only while an instance
-/// is running, because without one it is a leftover the next open sweeps away.
+/// What a container's content file is held for, which replacing it would undo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Nothing. A session nobody edited is one of these where no instance is
+    /// running, because it is a leftover the next open sweeps away.
+    Free,
+    /// An instance is running with a session on it, so an application may
+    /// still have the file open.
+    Open,
+    /// No instance is running, and an edit was left that is not in the
+    /// container.
+    EditWaiting,
+}
+
+/// The sessions recorded against this container.
 ///
 /// # Errors
 ///
 /// Where the container or the state directory cannot be read.
-pub fn holds(root: &Path, container: &Path, instance_running: bool) -> io::Result<bool> {
+pub fn sessions_on(root: &Path, container: &Path) -> io::Result<Vec<Session>> {
     let wanted = identity::of(container)?;
-    Ok(session::scan(root)?
-        .iter()
-        .filter(|s| identity::of(&s.record().container).is_ok_and(|found| found == wanted))
-        .any(|s| instance_running || !state(s).is_quiet()))
+    let mut sessions = session::scan(root)?;
+    sessions.retain(|s| identity::of(&s.record().container).is_ok_and(|found| found == wanted));
+    Ok(sessions)
+}
+
+/// What this container's content file is held for.
+///
+/// # Errors
+///
+/// Where the container or the state directory cannot be read.
+pub fn held(root: &Path, container: &Path, instance_running: bool) -> io::Result<Held> {
+    let sessions = sessions_on(root, container)?;
+    Ok(if sessions.is_empty() {
+        Held::Free
+    } else if instance_running {
+        Held::Open
+    } else if sessions.iter().any(|s| !state(s).is_quiet()) {
+        Held::EditWaiting
+    } else {
+        Held::Free
+    })
 }
 
 /// The CRC-32 of a file on disk, computed the way the archive computed the one
@@ -291,7 +319,7 @@ pub fn crc_of(path: &Path) -> io::Result<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{crc_of, holds, state, Course, State};
+    use super::{crc_of, held, state, Course, Held, State};
     use crate::{extract, session, writeback};
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -319,7 +347,7 @@ mod tests {
         let c = container(tmp.path(), "report.pdf", b"first");
         let s = opened(&root, &c, "report.pdf");
         fs::write(s.content_path(), b"edited").unwrap();
-        assert!(holds(&root, &c, false).unwrap());
+        assert_eq!(held(&root, &c, false).unwrap(), Held::EditWaiting);
     }
 
     #[test]
@@ -328,8 +356,8 @@ mod tests {
         let root = tmp.path().join("sessions");
         let c = container(tmp.path(), "report.pdf", b"first");
         opened(&root, &c, "report.pdf");
-        assert!(!holds(&root, &c, false).unwrap());
-        assert!(holds(&root, &c, true).unwrap());
+        assert_eq!(held(&root, &c, false).unwrap(), Held::Free);
+        assert_eq!(held(&root, &c, true).unwrap(), Held::Open);
     }
 
     #[test]
@@ -340,8 +368,8 @@ mod tests {
         let other = container(tmp.path(), "other.pdf", b"first");
         let s = opened(&root, &other, "other.pdf");
         fs::write(s.content_path(), b"edited").unwrap();
-        assert!(!holds(&root, &c, true).unwrap());
-        assert!(holds(&root, &other, true).unwrap());
+        assert_eq!(held(&root, &c, true).unwrap(), Held::Free);
+        assert_eq!(held(&root, &other, true).unwrap(), Held::Open);
     }
 
     #[test]

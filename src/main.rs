@@ -38,6 +38,7 @@ use slipcase_desktop::{
 };
 use slipcase_open::lock;
 use slipcase_open::policy::{self, DoubleClick};
+use slipcase_open::recover::Held;
 
 /// The window's identity to the desktop environment.
 ///
@@ -347,6 +348,7 @@ fn main() -> eframe::Result {
                 creating: Creating::Idle,
                 replacing: None,
                 said: None,
+                offer_close: false,
                 picking: None,
                 focus_open,
             }))
@@ -379,6 +381,8 @@ struct App {
     creating: Creating,
     /// What the last write said, whether it saved a container or made one.
     said: Option<Said>,
+    /// Whether a session is what stands in the way, and closing it is offered.
+    offer_close: bool,
     /// A file dialog open on another thread, and what its answer is for.
     picking: Option<Picking>,
     /// Whether the Open button still has to be given keyboard focus.
@@ -610,6 +614,18 @@ impl App {
         // closed is not a file to replace the content file of the next one.
         self.replacing = None;
         self.said = None;
+        self.offer_close = false;
+        self.say_what_is_waiting();
+    }
+
+    /// Say that the document shown is not the last one saved, where it is not.
+    fn say_what_is_waiting(&mut self) {
+        let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
+            return;
+        };
+        if session::held(sessions, &opened.path) == Held::EditWaiting {
+            self.said = Some(edit_waiting());
+        }
     }
 
     /// What the bar has to say about the container.
@@ -648,6 +664,7 @@ impl App {
         let mut pressed = None;
         // Not through `press` below, which holds `pressed` for the whole panel.
         let mut stop = false;
+        let mut close = false;
         let mut chosen = None;
         let mut press = |ui: &mut egui::Ui, enabled: bool, label: &str, what: Pressed| {
             if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
@@ -676,14 +693,20 @@ impl App {
                         text.weak()
                     });
                 }
+                if self.offer_close && ui.button(t("Close session")).clicked() {
+                    close = true;
+                }
                 stop = making(ui, &self.creating);
             });
             if let Some(choice) = self.double_click {
-                chosen = double_click(ui, choice);
+                chosen = ui.horizontal(|ui| double_click(ui, choice)).inner;
             }
         });
         if stop {
             return Some(Pressed::StopMaking);
+        }
+        if close {
+            return Some(Pressed::CloseSession);
         }
         pressed.or(chosen.map(Pressed::DoubleClick))
     }
@@ -710,15 +733,40 @@ impl App {
         let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
             return false;
         };
-        let in_use = session::in_use(sessions, &opened.path);
-        if in_use {
-            self.said = Some(Said {
-                text: t("The content file is open. Close its session before replacing it.")
-                    .to_owned(),
-                wrong: true,
-            });
+        let held = session::held(sessions, &opened.path);
+        self.offer_close = held == Held::Open;
+        match held {
+            Held::Free => return false,
+            Held::EditWaiting => self.said = Some(edit_waiting()),
+            Held::Open => {
+                self.said = Some(Said {
+                    text: t("The content file is open. Close its session before replacing it.")
+                        .to_owned(),
+                    wrong: true,
+                });
+            }
         }
-        in_use
+        true
+    }
+
+    /// End the session on this container, which writes back what it has.
+    fn close_session(&mut self) {
+        let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
+            return;
+        };
+        self.said = Some(match session::close(sessions, &opened.path) {
+            Ok(()) => {
+                self.offer_close = false;
+                Said {
+                    text: t("Session closed.").to_owned(),
+                    wrong: false,
+                }
+            }
+            Err(why) => Said {
+                text: fill(t("Not closed: {reason}"), &[("reason", &why)]),
+                wrong: true,
+            },
+        });
     }
 
     /// Ask for a file to become the content file, where it can be replaced.
@@ -892,6 +940,19 @@ impl App {
     /// arbitrary size and the window has to keep drawing while it is read, so
     /// that it can say how far along it is and offer to stop.
     fn start_creating(&mut self, content: PathBuf, into: PathBuf, ctx: &egui::Context) {
+        // A session writes its own copy back, into whatever is there by then.
+        if self
+            .sessions
+            .as_ref()
+            .is_some_and(|s| session::held(s, &into) != Held::Free)
+        {
+            self.said = Some(Said {
+                text: t("Not made: the document in that container is open or has an edit waiting. Choose another name.")
+                    .to_owned(),
+                wrong: true,
+            });
+            return;
+        }
         // What the content file measures on disk, which is what the count in
         // `create` advances against. Zero where it cannot be asked, which the
         // progress bar reads as done rather than as an error — the copy itself
@@ -1154,6 +1215,17 @@ impl App {
     }
 }
 
+/// What is said of a container whose last edit is still outside it.
+fn edit_waiting() -> Said {
+    Said {
+        text: t(
+            "The last edit to the document has not been written back. Press Open to finish that.",
+        )
+        .to_owned(),
+        wrong: true,
+    }
+}
+
 /// What a button in the bar asked for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Pressed {
@@ -1163,27 +1235,25 @@ enum Pressed {
     Undo,
     Redo,
     StopMaking,
+    CloseSession,
     DoubleClick(DoubleClick),
 }
 
 /// The choice of what a double-click opens. Returns the answer when it changes.
 fn double_click(ui: &mut egui::Ui, choice: Choice) -> Option<DoubleClick> {
-    ui.horizontal(|ui| {
-        let mut flyleaf = choice.opens == DoubleClick::Flyleaf;
-        let label = t("Show the flyleaf when I double-click a container");
-        let changed = ui
-            .add_enabled(!choice.locked, egui::Checkbox::new(&mut flyleaf, label))
-            .changed();
-        if choice.locked {
-            ui.label(egui::RichText::new(t("Set by your administrator")).weak());
-        }
-        changed.then_some(if flyleaf {
-            DoubleClick::Flyleaf
-        } else {
-            DoubleClick::Content
-        })
+    let mut flyleaf = choice.opens == DoubleClick::Flyleaf;
+    let label = t("Show the flyleaf when I double-click a container");
+    let changed = ui
+        .add_enabled(!choice.locked, egui::Checkbox::new(&mut flyleaf, label))
+        .changed();
+    if choice.locked {
+        ui.label(egui::RichText::new(t("Set by your administrator")).weak());
+    }
+    changed.then_some(if flyleaf {
+        DoubleClick::Flyleaf
+    } else {
+        DoubleClick::Content
     })
-    .inner
 }
 
 /// Take the undo and redo chords before anything can answer them itself.
@@ -1255,6 +1325,7 @@ fn nothing_open(
     ui: &mut egui::Ui,
     creating: &Creating,
     said: Option<&Said>,
+    choice: Option<Choice>,
     busy: bool,
 ) -> Option<Pressed> {
     let mut pressed = None;
@@ -1285,6 +1356,12 @@ fn nothing_open(
                 }
             },
         );
+        if let Some(choice) = choice {
+            ui.add_space(12.0);
+            if let Some(to) = double_click(ui, choice) {
+                pressed = Some(Pressed::DoubleClick(to));
+            }
+        }
         if making(ui, creating) {
             pressed = Some(Pressed::StopMaking);
         }
@@ -1573,6 +1650,27 @@ impl App {
         }
     }
 
+    /// Do what a button outside the card asked for.
+    fn act_on(&mut self, pressed: Pressed, ctx: &egui::Context) {
+        match pressed {
+            Pressed::Open => self.start_picking(ctx, For::Container),
+            // The first of the two questions. `poll_picking` asks the second
+            // once this one is answered, so that the pair stays one dialog at
+            // a time like every other.
+            Pressed::New => self.start_picking(ctx, For::NewContentFile),
+            Pressed::StopMaking => {
+                if let Creating::Running(job) = &self.creating {
+                    job.watch.cancel();
+                }
+            }
+            Pressed::Save => self.save(),
+            Pressed::CloseSession => self.close_session(),
+            Pressed::DoubleClick(to) => self.set_double_click(to),
+            // Taken before the tree is drawn, where the document is.
+            Pressed::Undo | Pressed::Redo => {}
+        }
+    }
+
     fn render(&mut self, ui: &mut egui::Ui) {
         self.poll();
         self.poll_creating();
@@ -1597,31 +1695,24 @@ impl App {
         // Read before the panels, which borrow the state it asks about.
         let busy = self.busy();
 
-        let pressed = if self.opened.is_some() {
+        let mut pressed = if self.opened.is_some() {
             self.bar(ui)
         } else {
             None
         };
-        let mut pick_clicked = matches!(pressed, Some(Pressed::Open));
-        let mut new_clicked = matches!(pressed, Some(Pressed::New));
-        let mut stop_making = matches!(pressed, Some(Pressed::StopMaking));
-        if let Some(Pressed::DoubleClick(to)) = pressed {
-            self.set_double_click(to);
-        }
-        let save_clicked = matches!(pressed, Some(Pressed::Save));
-        let undo_clicked = matches!(pressed, Some(Pressed::Undo));
-        let redo_clicked = matches!(pressed, Some(Pressed::Redo));
+        let undo = undo || matches!(pressed, Some(Pressed::Undo));
+        let redo = redo || matches!(pressed, Some(Pressed::Redo));
 
         egui::CentralPanel::default().show(ui, |ui| match &mut self.opened {
-            None => match nothing_open(ui, &self.creating, self.said.as_ref(), busy) {
-                Some(Pressed::Open) => pick_clicked = true,
-                Some(Pressed::New) => new_clicked = true,
-                Some(Pressed::StopMaking) => stop_making = true,
-                // Nothing else is drawn here: there is no container to save,
-                // and no document to take an edit back out of.
-                Some(Pressed::Save | Pressed::Undo | Pressed::Redo | Pressed::DoubleClick(_))
-                | None => {}
-            },
+            None => {
+                pressed = nothing_open(
+                    ui,
+                    &self.creating,
+                    self.said.as_ref(),
+                    self.double_click,
+                    busy,
+                );
+            }
             Some(opened) => {
                 ui.heading(opened.name());
                 ui.label(opened.path.display().to_string());
@@ -1648,10 +1739,10 @@ impl App {
                     // told to forget what is half typed: a key field commits
                     // its buffer when it loses focus, and would otherwise
                     // rename the row back after the undo.
-                    if undo || undo_clicked {
+                    if undo {
                         flyleaf::forget_typing(ui.ctx());
                         doc.undo();
-                    } else if redo || redo_clicked {
+                    } else if redo {
                         flyleaf::forget_typing(ui.ctx());
                         doc.redo();
                     }
@@ -1667,25 +1758,8 @@ impl App {
             }
         });
 
-        if pick_clicked {
-            self.start_picking(ui.ctx(), For::Container);
-        }
-
-        if new_clicked {
-            // The first of the two questions. `poll_picking` asks the second
-            // once this one is answered, so that the pair stays one dialog at
-            // a time like every other.
-            self.start_picking(ui.ctx(), For::NewContentFile);
-        }
-
-        if stop_making {
-            if let Creating::Running(job) = &self.creating {
-                job.watch.cancel();
-            }
-        }
-
-        if save_clicked {
-            self.save();
+        if let Some(pressed) = pressed {
+            self.act_on(pressed, ui.ctx());
         }
 
         match asked {
@@ -1786,7 +1860,111 @@ mod tests {
         assert_eq!(std::fs::read(&path).expect("reads"), before);
         assert!(app.replacing.is_some(), "the choice is still waiting");
         let (_, said) = app.notes();
-        assert!(said.is_some_and(|s| s.wrong && s.text.contains("open")));
+        assert!(said.is_some_and(|s| s.wrong && s.text.contains("not been written back")));
+    }
+
+    /// A container with an edit left in a session nobody is running.
+    fn an_edit_left_behind(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+        use slipcase_open::{extract, session};
+
+        let path = a_container(dir);
+        let sessions = dir.join("state").join("sessions");
+        let mut left = session::create(&sessions, &path, "report.pdf").expect("a session");
+        extract::extract(&mut slpc::Container::open(&path).expect("opens"), &mut left)
+            .expect("extracts");
+        std::fs::write(left.content_path(), b"an edit").expect("edits");
+        (path, sessions)
+    }
+
+    /// The defect this catches is a window that shows a container without the
+    /// last edit to its document and says nothing about it.
+    #[test]
+    fn an_edit_waiting_to_go_back_is_said_when_the_container_is_shown() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (path, sessions) = an_edit_left_behind(dir.path());
+        let mut app = app(None);
+        app.sessions = Some(sessions);
+        app.show(Opened::open(&path));
+        let (_, said) = app.notes();
+        assert!(said.is_some_and(|s| s.wrong && s.text.contains("not been written back")));
+    }
+
+    /// The defect this catches is a new container written over one whose
+    /// document is open: the next save from its editor puts the old document
+    /// back into it.
+    #[test]
+    fn a_new_container_is_not_made_over_one_in_use() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (path, sessions) = an_edit_left_behind(dir.path());
+        let before = std::fs::read(&path).expect("reads");
+        let content = dir.path().join("other.pdf");
+        std::fs::write(&content, b"other").expect("writes");
+        let mut app = app(None);
+        app.sessions = Some(sessions);
+
+        app.start_creating(content, path.clone(), &eframe::egui::Context::default());
+
+        assert!(matches!(app.creating, Creating::Idle));
+        assert!(app.said.as_ref().is_some_and(|s| s.wrong));
+        assert_eq!(std::fs::read(&path).expect("reads"), before);
+    }
+
+    /// Every piece of text a frame draws.
+    fn drawn(app: &mut App) -> String {
+        fn collect(shape: &eframe::egui::Shape, into: &mut String) {
+            match shape {
+                eframe::egui::Shape::Text(t) => {
+                    into.push_str(t.galley.text());
+                    into.push('\n');
+                }
+                eframe::egui::Shape::Vec(all) => all.iter().for_each(|s| collect(s, into)),
+                _ => {}
+            }
+        }
+        let ctx = eframe::egui::Context::default();
+        let input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                eframe::egui::vec2(900.0, 640.0),
+            )),
+            ..Default::default()
+        };
+        let mut text = String::new();
+        // Twice, because the first frame only measures what it centres.
+        for _ in 0..2 {
+            text.clear();
+            let mut out = ctx.run_ui(input.clone(), |ui| app.render(ui));
+            out.shapes.iter().for_each(|s| collect(&s.shape, &mut text));
+            out.textures_delta.clear();
+        }
+        text
+    }
+
+    /// The defect this catches is the way back to the old double-click being
+    /// absent from the window the Start menu opens.
+    #[test]
+    fn the_double_click_choice_is_drawn_with_and_without_a_container() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        for opened in [None, Some(Opened::open(a_container(dir.path())))] {
+            let mut app = app(opened);
+            app.double_click = Some(Choice {
+                opens: DoubleClick::Content,
+                locked: false,
+            });
+            let text = drawn(&mut app);
+            assert!(text.contains("when I double-click"), "{text}");
+        }
+    }
+
+    /// The defect this catches is a message that says to close a session from
+    /// a window with no way to do it.
+    #[test]
+    fn a_session_in_the_way_can_be_closed_from_the_window() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let mut app = app(Some(Opened::open(a_container(dir.path()))));
+        assert!(!drawn(&mut app).contains("Close session"));
+        app.offer_close = true;
+        assert!(drawn(&mut app).contains("Close session"));
     }
 
     fn settings(own: &std::path::Path, machine: &std::path::Path) -> policy::Settings {
@@ -1953,6 +2131,7 @@ mod tests {
             creating: Creating::Idle,
             replacing: None,
             said: None,
+            offer_close: false,
             picking: None,
             focus_open,
         }
@@ -2447,6 +2626,7 @@ mod save_failure_tests {
             creating: Creating::Idle,
             replacing: None,
             said: None,
+            offer_close: false,
             picking: None,
             focus_open: true,
         };

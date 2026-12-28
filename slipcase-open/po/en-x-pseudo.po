@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-open/issues\n"
-"POT-Creation-Date: 2026-12-28 13:43-0600\n"
+"POT-Creation-Date: 2026-12-28 14:44-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: none\n"
@@ -16,34 +16,34 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/main.rs:432
+#: src/main.rs:433
 msgid "Watching. Interrupt to leave the sessions recoverable, or:"
 msgstr ""
 "[Wätchíñg. Îñtérrüpt tö léävé thé šéššíöñš récövéräblé, ör: "
 "························]"
 
-#: src/main.rs:504
+#: src/main.rs:505
 msgid "No sessions."
 msgstr "[Nö šéššíöñš. ·····]"
 
-#: src/main.rs:518
+#: src/main.rs:519
 msgid "from {container}"
 msgstr "[fröm {container} ·······]"
 
-#: src/main.rs:533
+#: src/main.rs:534
 msgid "goes back when its container is next opened, or:"
 msgstr ""
 "[göéš bäck whéñ ítš cöñtäíñér íš ñéxt öpéñéd, ör: ····················]"
 
-#: src/main.rs:572
+#: src/main.rs:573
 msgid "Discarded."
 msgstr "[Díšcärdéd. ·····]"
 
-#: src/main.rs:580
+#: src/main.rs:581
 msgid "Pass --write-back or --discard to act on it."
 msgstr "[Päšš --wríté-bäck ör --díšcärd tö äct öñ ít. ··················]"
 
-#: src/main.rs:587
+#: src/main.rs:588
 msgid "Written back to {container}."
 msgstr "[Wríttéñ bäck tö {container}. ············]"
 
@@ -93,137 +93,137 @@ msgstr ""
 msgid "cannot be read: {reason}"
 msgstr "[cäññöt bé réäd: {reason} ··········]"
 
-#: src/resident.rs:189
+#: src/resident.rs:202
 msgid "{name} was recovered and written back."
 msgstr "[{name} wäš récövéréd äñd wríttéñ bäck. ················]"
 
-#: src/resident.rs:192 src/resident.rs:739
+#: src/resident.rs:205 src/resident.rs:762
 msgid "Into {container}."
 msgstr "[Îñtö {container}. ·······]"
 
-#: src/resident.rs:194
+#: src/resident.rs:207
 msgid "It had been edited after the session holding it stopped."
 msgstr ""
 "[Ît häd bééñ édítéd äftér thé šéššíöñ höldíñg ít štöppéd. "
 "·······················]"
 
-#: src/resident.rs:205 src/resident.rs:659 src/resident.rs:840
+#: src/resident.rs:228 src/resident.rs:682 src/resident.rs:863
 msgid "{name} could not be written back."
 msgstr "[{name} cöüld ñöt bé wríttéñ bäck. ··············]"
 
-#: src/resident.rs:297
+#: src/resident.rs:320
 msgid "{name} is already open; brought forward."
 msgstr "[{name} íš älréädy öpéñ; bröüght förwärd. ·················]"
 
-#: src/resident.rs:308
+#: src/resident.rs:331
 msgid "could not bring it forward: {reason}"
 msgstr "[cöüld ñöt bríñg ít förwärd: {reason} ···············]"
 
-#: src/resident.rs:347
+#: src/resident.rs:370
 msgid "{name} was not opened."
 msgstr "[{name} wäš ñöt öpéñéd. ·········]"
 
-#: src/resident.rs:352
+#: src/resident.rs:375
 msgid "That is the shape of a phishing attachment."
 msgstr "[Thät íš thé šhäpé öf ä phíšhíñg ättächméñt. ··················]"
 
-#: src/resident.rs:353
+#: src/resident.rs:376
 msgid "Nothing was extracted and nothing was run."
 msgstr "[Nöthíñg wäš éxträctéd äñd ñöthíñg wäš rüñ. ·················]"
 
-#: src/resident.rs:382
+#: src/resident.rs:405
 msgid "{name} is open."
 msgstr "[{name} íš öpéñ. ·······]"
 
-#: src/resident.rs:383
+#: src/resident.rs:406
 msgid "Session {id}"
 msgstr "[Séššíöñ {id} ·····]"
 
-#: src/resident.rs:385
+#: src/resident.rs:408
 msgid "It came from somewhere else, and the copy says so."
 msgstr ""
 "[Ît cämé fröm šöméwhéré élšé, äñd thé cöpy šäyš šö. ·····················]"
 
-#: src/resident.rs:443
+#: src/resident.rs:466
 msgid "{name} was left behind."
 msgstr "[{name} wäš léft béhíñd. ··········]"
 
-#: src/resident.rs:451 src/resident.rs:737
+#: src/resident.rs:474 src/resident.rs:760
 msgid "It is {state}."
 msgstr "[Ît íš {state}. ······]"
 
-#: src/resident.rs:453
+#: src/resident.rs:476
 msgid "From {container}."
 msgstr "[Fröm {container}. ·······]"
 
-#: src/resident.rs:456
+#: src/resident.rs:479
 msgid "It will open once you have decided."
 msgstr "[Ît wíll öpéñ öñcé yöü hävé décídéd. ···············]"
 
-#: src/resident.rs:632
+#: src/resident.rs:655
 msgid "{name} written back."
 msgstr "[{name} wríttéñ bäck. ·········]"
 
-#: src/resident.rs:635
+#: src/resident.rs:658
 msgid "Saves from here on are written back quietly."
 msgstr "[Sävéš fröm héré öñ äré wríttéñ bäck qüíétly. ··················]"
 
-#: src/resident.rs:733
+#: src/resident.rs:756
 msgid "{name} was saved after you closed the session."
 msgstr "[{name} wäš šävéd äftér yöü clöšéd thé šéššíöñ. ···················]"
 
-#: src/resident.rs:772
+#: src/resident.rs:795
 msgid "{name} has already been dealt with."
 msgstr "[{name} häš älréädy bééñ déält wíth. ···············]"
 
-#: src/resident.rs:789
+#: src/resident.rs:812
 msgid "{name} is still waiting."
 msgstr "[{name} íš štíll wäítíñg. ··········]"
 
-#: src/resident.rs:796
+#: src/resident.rs:819
 msgid "The content file is in {folder}"
 msgstr "[Thé cöñtéñt fílé íš íñ {folder} ·············]"
 
-#: src/resident.rs:803
+#: src/resident.rs:826
 msgid "{folder} could not be shown: {reason}"
 msgstr "[{folder} cöüld ñöt bé šhöwñ: {reason} ···············]"
 
-#: src/resident.rs:822
+#: src/resident.rs:845
 msgid "{name} written back to {container}."
 msgstr "[{name} wríttéñ bäck tö {container}. ···············]"
 
-#: src/resident.rs:853
+#: src/resident.rs:876
 msgid "{name} discarded."
 msgstr "[{name} díšcärdéd. ·······]"
 
-#: src/resident.rs:864
+#: src/resident.rs:887
 msgid "{name} did not open: {reason}"
 msgstr "[{name} díd ñöt öpéñ: {reason} ············]"
 
-#: src/resident.rs:890
+#: src/resident.rs:913
 msgid "{name} is still undecided."
 msgstr "[{name} íš štíll üñdécídéd. ···········]"
 
-#: src/resident.rs:919
+#: src/resident.rs:942
 msgid "a session did not close: {reason}"
 msgstr "[ä šéššíöñ díd ñöt clöšé: {reason} ··············]"
 
-#: src/resident.rs:932
+#: src/resident.rs:955
 msgid "{name} was closed while its application was still working."
 msgstr ""
 "[{name} wäš clöšéd whílé ítš äpplícätíöñ wäš štíll wörkíñg. "
 "························]"
 
-#: src/resident.rs:935
+#: src/resident.rs:958
 msgid "It is left for recovery: run `slipcase-open sessions`."
 msgstr ""
 "[Ît íš léft för récövéry: rüñ `šlípcäšé-öpéñ šéššíöñš`. "
 "······················]"
 
-#: src/resident.rs:973
+#: src/resident.rs:997
 msgid "Not opened."
 msgstr "[Nöt öpéñéd. ·····]"
 
-#: src/resident.rs:1093
+#: src/resident.rs:1117
 msgid "The window could not be started."
 msgstr "[Thé wíñdöw cöüld ñöt bé štärtéd. ·············]"
