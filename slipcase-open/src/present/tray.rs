@@ -44,7 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
-use super::{Chosen, Listed, Mood, Standing, Trouble};
+use super::{menu as items, Chosen, Listed, Mood, Standing, Trouble};
 
 /// The message the icon posts to the window.
 const CALLBACK: u32 = WM_APP + 1;
@@ -55,8 +55,6 @@ const CALLBACK: u32 = WM_APP + 1;
 /// thread — which is what makes the cache in [`icon`] a plain thread-local
 /// instead of a lock around a handle table.
 const REFRESH: u32 = WM_APP + 2;
-/// The menu item that ends the instance. Above any trouble's index.
-const QUIT: usize = 0xF000;
 
 /// What the icon is showing at the moment.
 #[derive(Default)]
@@ -208,13 +206,11 @@ fn redress(hwnd: HWND, shown: &Shown) {
     // that would have said it is `Weight::Routine`, and the default volume
     // drops those for good reason — it is one per save.
     let text = match (shown.troubles.first(), shown.lines.len()) {
-        (Some(first), _) => format!("Slipcase Open - {}", first.summary),
-        (None, 0) => "Slipcase Open - nothing open".to_owned(),
-        (None, 1) => {
-            "Slipcase Open - 1 content file open; saves go back into its container".to_owned()
-        }
+        (Some(first), _) => format!("Slipcase - {}", first.summary),
+        (None, 0) => "Slipcase - nothing open".to_owned(),
+        (None, 1) => "Slipcase - 1 content file open; saves go back into its container".to_owned(),
         (None, n) => {
-            format!("Slipcase Open - {n} content files open; saves go back into their containers")
+            format!("Slipcase - {n} content files open; saves go back into their containers")
         }
     };
     for (i, c) in text.encode_utf16().enumerate().take(127) {
@@ -363,7 +359,7 @@ fn pump(shared: &std::sync::Arc<Shared>, window: &Sender<isize>, ready: &Sender<
 
         let mut data = icon_data(hwnd, Some(icon(Mood::Settled)));
         data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-        for (i, c) in "Slipcase Open".encode_utf16().enumerate().take(127) {
+        for (i, c) in "Slipcase".encode_utf16().enumerate().take(127) {
             data.szTip[i] = c;
         }
         if !Shell_NotifyIconW(NIM_ADD, &raw const data).as_bool() {
@@ -401,10 +397,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
         match msg {
             CALLBACK => {
                 // Either button opens the menu. A left click on a tray icon
-                // conventionally opens the thing, and this product has no
-                // window to open — so the menu is the whole of what there is
-                // to show, and hiding it behind the right button would leave a
-                // left click doing nothing at all.
+                // conventionally opens the thing, and there may be several
+                // things open here, so the menu asks which.
                 let what = u32::try_from(l.0).unwrap_or(0);
                 if what == WM_RBUTTONUP || what == WM_LBUTTONUP {
                     offer(hwnd);
@@ -432,21 +426,13 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
                     let Some(shared) = s.borrow().as_ref().map(std::sync::Arc::clone) else {
                         return;
                     };
-                    let what = if picked == QUIT {
-                        Some(Chosen::Quit)
-                    } else {
-                        // Menu ids are one-based positions in the troubles the
-                        // menu was built from, which is what they were when it
-                        // opened. One that cleared itself while the menu was up
-                        // is a position that is no longer there, and nothing is
-                        // the right answer for it.
-                        shared
-                            .shown
-                            .lock()
-                            .ok()
-                            .and_then(|shown| shown.troubles.get(picked.wrapping_sub(1)).cloned())
-                            .map(|trouble| Chosen::Dismiss(trouble.id))
-                    };
+                    // Asked of what is shown now. Something that cleared itself
+                    // while the menu was up is no longer there to act on.
+                    let what = shared
+                        .shown
+                        .lock()
+                        .ok()
+                        .and_then(|shown| items::picked(picked, &shown.troubles, &shown.lines));
                     if let Some(what) = what {
                         if let Ok(mut chosen) = shared.chosen.lock() {
                             chosen.push(what);
@@ -506,17 +492,18 @@ unsafe fn offer(hwnd: HWND) {
                     .encode_utf16()
                     .chain(std::iter::once(0))
                     .collect();
-                let _ = AppendMenuW(menu, MF_STRING, at + 1, PCWSTR(text.as_ptr()));
+                let _ = AppendMenuW(menu, MF_STRING, items::dismiss(at), PCWSTR(text.as_ptr()));
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         }
 
         // DESIGN §6.3 sweeps what needs nobody and says nothing about it.
         // Putting it in a standing surface is furniture with a name on it.
-        let lines: Vec<&Listed> = shown
+        let lines: Vec<(usize, &Listed)> = shown
             .lines
             .iter()
-            .filter(|l| l.live || l.needs_a_person)
+            .enumerate()
+            .filter(|(_, l)| l.live || l.needs_a_person)
             .collect();
         if lines.is_empty() {
             if shown.troubles.is_empty() {
@@ -528,7 +515,7 @@ unsafe fn offer(hwnd: HWND) {
                 );
             }
         } else {
-            for listed in lines {
+            for (at, listed) in lines {
                 // **In files, not in sessions.** A person is asking whether
                 // their work is safe, and `6a986220-0  report.txt  open, 0
                 // write-back(s)` answers a different question in a different
@@ -537,11 +524,9 @@ unsafe fn offer(hwnd: HWND) {
                 // heard of. The command line keeps all of that, because there
                 // the id is what the next verb takes. Here it is noise.
                 //
-                // Statements, and deliberately so. There is nothing to do to a
-                // document that is open and saving: it is open, in the
-                // application it belongs in, and the person is already working
-                // in it. A menu item here would be a step invented to have
-                // something to offer.
+                // The line itself is a statement: the document is open in the
+                // application it belongs in. What can be asked for is the
+                // rest of the container, and the item under it does that.
                 let label = match (listed.needs_a_person, listed.write_backs) {
                     (true, _) => {
                         format!("{}  -  left behind, needs a decision", listed.content_name)
@@ -555,6 +540,11 @@ unsafe fn offer(hwnd: HWND) {
                 };
                 let text: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
                 let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, PCWSTR(text.as_ptr()));
+                let view: Vec<u16> = format!("View flyleaf of {}", listed.content_name)
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .collect();
+                let _ = AppendMenuW(menu, MF_STRING, items::view(at), PCWSTR(view.as_ptr()));
             }
         }
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -565,7 +555,7 @@ unsafe fn offer(hwnd: HWND) {
         // warning, which is the opposite of what it describes: nothing is lost
         // either way, and a menu item that explains itself is one somebody has
         // to stop and read.
-        let _ = AppendMenuW(menu, MF_STRING, QUIT, w!("Quit"));
+        let _ = AppendMenuW(menu, MF_STRING, items::QUIT, w!("Quit"));
 
         let mut at = POINT::default();
         let _ = GetCursorPos(&raw mut at);

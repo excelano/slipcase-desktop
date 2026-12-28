@@ -22,6 +22,7 @@
 //! `recover` knows a notification exists.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use crate::i18n::t;
 
@@ -60,6 +61,8 @@ pub struct Listed {
     /// reason a standing list is worth more than a notification: a toast says
     /// what happened once, and this says what is true now.
     pub write_backs: Option<u64>,
+    /// The container it came from.
+    pub container: PathBuf,
 }
 
 /// What the icon is saying, which for most people is the whole of this tool's
@@ -119,6 +122,8 @@ pub struct Trouble {
 /// What somebody chose from the standing list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Chosen {
+    /// Show this container's flyleaf in the window.
+    View(PathBuf),
     /// Put down a trouble that has been read.
     ///
     /// **The one thing the standing list asks of anybody**, and it is there
@@ -532,6 +537,78 @@ pub mod testing {
             // The default implementation forwards to `report`; this one does
             // not, so a test cannot pass by mistaking the two.
             self.insisted.lock().unwrap().push(report.clone());
+        }
+    }
+}
+
+/// The numbers a standing list's menu items go by, and what each stands for.
+///
+/// Apart from the tray that draws them, so that the arithmetic is tested
+/// wherever the suite runs.
+pub mod menu {
+    use super::{Chosen, Listed, Trouble};
+
+    /// The item that ends the instance.
+    pub const QUIT: usize = 0xF000;
+    /// The first item that shows a flyleaf. Troubles count up from one, below.
+    const VIEW: usize = 0x8000;
+
+    /// The item that puts down the trouble at `at`.
+    #[must_use]
+    pub const fn dismiss(at: usize) -> usize {
+        at + 1
+    }
+
+    /// The item that shows the flyleaf of the session at `at`.
+    #[must_use]
+    pub const fn view(at: usize) -> usize {
+        VIEW + at
+    }
+
+    /// What pressing `id` asks for. `None` where what it stood for has gone
+    /// since the menu was drawn.
+    #[must_use]
+    pub fn picked(id: usize, troubles: &[Trouble], sessions: &[Listed]) -> Option<Chosen> {
+        if id == QUIT {
+            Some(Chosen::Quit)
+        } else if let Some(at) = id.checked_sub(VIEW) {
+            Some(Chosen::View(sessions.get(at)?.container.clone()))
+        } else {
+            let trouble = troubles.get(id.checked_sub(1)?)?;
+            Some(Chosen::Dismiss(trouble.id.clone()))
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{dismiss, picked, view, QUIT};
+        use crate::present::{Chosen, Listed, Mood, Trouble};
+
+        #[test]
+        fn a_menu_item_is_what_was_drawn_beside_it() {
+            let troubles = [Trouble {
+                id: "writeback:1".to_owned(),
+                mood: Mood::AtRisk,
+                summary: String::new(),
+            }];
+            let sessions = ["one.slpc", "two.slpc"].map(|container| Listed {
+                id: String::new(),
+                label: String::new(),
+                content_name: String::new(),
+                live: true,
+                needs_a_person: false,
+                write_backs: None,
+                container: container.into(),
+            });
+            let ask = |id| picked(id, &troubles, &sessions);
+
+            assert!(matches!(ask(dismiss(0)), Some(Chosen::Dismiss(id)) if id == "writeback:1"));
+            assert!(matches!(ask(view(0)), Some(Chosen::View(c)) if c.ends_with("one.slpc")));
+            assert!(matches!(ask(view(1)), Some(Chosen::View(c)) if c.ends_with("two.slpc")));
+            assert!(matches!(ask(QUIT), Some(Chosen::Quit)));
+            for gone in [0, dismiss(1), view(2)] {
+                assert!(ask(gone).is_none(), "{gone}");
+            }
         }
     }
 }

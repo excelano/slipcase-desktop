@@ -241,7 +241,7 @@ fn message_box(report: &Report) -> impl FnOnce() + Send + 'static {
     // Built here and moved, so that nothing borrowed from `report` crosses on
     // to the thread.
     let text = HSTRING::from(body);
-    let title = HSTRING::from("Slipcase Open");
+    let title = HSTRING::from("Slipcase");
     move || show_box(&text, &title)
 }
 

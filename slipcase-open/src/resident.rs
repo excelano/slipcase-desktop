@@ -488,6 +488,7 @@ impl Resident {
                 live: true,
                 needs_a_person: false,
                 write_backs: Some(o.session().record().write_backs),
+                container: o.session().record().container.clone(),
             })
             .collect();
         out.extend(self.lingering.iter().map(|l| crate::present::Listed {
@@ -500,6 +501,7 @@ impl Resident {
             live: true,
             needs_a_person: false,
             write_backs: Some(l.session().record().write_backs),
+            container: l.session().record().container.clone(),
         }));
         out.extend(self.pending.iter().map(|p| crate::present::Listed {
             id: p.about.clone(),
@@ -512,6 +514,7 @@ impl Resident {
             live: false,
             needs_a_person: true,
             write_backs: None,
+            container: p.session.record().container.clone(),
         }));
 
         // Everything above is also a directory under the root, so a scan that
@@ -535,6 +538,7 @@ impl Resident {
                     // of. Listing it in a standing surface is furniture.
                     needs_a_person: recover::state(s).needs_a_person(),
                     write_backs: None,
+                    container: s.record().container.clone(),
                 });
             }
         }
@@ -1083,6 +1087,14 @@ pub fn run(
                 // menu item says so: every session stays where it is and stays
                 // recoverable.
                 crate::present::Chosen::Quit => leaving = true,
+                crate::present::Chosen::View(container) => {
+                    if let Err(e) = crate::window::show(Some(&container)) {
+                        outside.report(
+                            &Report::interrupt(t("The window could not be started."))
+                                .and(e.to_string()),
+                        );
+                    }
+                }
             }
         }
         if leaving {
@@ -1853,6 +1865,7 @@ mod tests {
 
         let w = World::new();
         let mut r = Resident::new(&root);
+        let opened = open_one.clone();
         ok(r.handle(opening(open_one), &w.outside()));
 
         let lines = ok(r.handle(Request::List, &w.outside()));
@@ -1865,6 +1878,11 @@ mod tests {
         // And each of them once. A session the instance is holding is also on
         // disk, so a list that read both without checking would double it.
         assert_eq!(lines.len(), 2, "{lines:?}");
+
+        // The standing list shows a flyleaf by its container.
+        let mut from: Vec<_> = r.listed().into_iter().map(|l| l.container).collect();
+        from.sort();
+        assert_eq!(from, [crashed, opened]);
     }
 
     #[test]
