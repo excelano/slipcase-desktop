@@ -1,0 +1,21 @@
+# What this release tells the stores it changed, in every language the
+# listing is in. One file, both languages, because a translation is reviewed
+# beside its source.
+#
+# The version is checked against the release being cut: notes left from last
+# time stop the release rather than reaching a listing. A language the listing
+# has and this file does not is also a refusal - a German listing saying
+# something nobody wrote is worse than a release that stops. So is a language
+# written longer than the store takes, which a store answers by refusing the
+# whole submission without saying which field was wrong.
+#
+# Nothing else reads this. The GitHub release, the Debian changelog and the
+# AppStream entry take commit subjects.
+
+version = "0.3.1"
+
+[locales]
+[locales.de-de]
+whats-new = "Beschädigte Container werden so beurteilt, wie die Spezifikation es jetzt genau festlegt: Ein Schaden an einem Eintrag, den Slipcase Open nicht liest, hindert das Öffnen nicht mehr, und ein Flyleaf, das sich nicht lesen lässt, wird als nicht feststellbar gemeldet statt als fehlerhaft."
+[locales.en-us]
+whats-new = "Damaged containers are judged as the specification now states precisely: damage to a member Slipcase Open does not read no longer stops a container opening, and a flyleaf that cannot be read is reported as undetermined rather than broken."
