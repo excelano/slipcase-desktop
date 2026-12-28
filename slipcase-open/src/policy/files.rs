@@ -24,7 +24,6 @@
 //! mode = "replace"                  # or "append"; replace is the default
 //! denied = ["exe", "dll"]
 //! user_may_extend = false
-//! confirm_each_write_back = true
 //! notify = "important"             # or "everything"
 //! double_click = "content"         # or "flyleaf"
 //! ```
@@ -258,7 +257,6 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
         mode,
         denied: list("denied")?,
         user_may_extend: flag("user_may_extend")?,
-        confirm_each_write_back: flag("confirm_each_write_back")?,
         notify,
         double_click,
     })
@@ -294,7 +292,7 @@ mod tests {
             tmp.path(),
             "policy.toml",
             "allowed = [\"pdf\", \"txt\"]\nmode = \"append\"\ndenied = [\"exe\"]\n\
-             user_may_extend = false\nconfirm_each_write_back = true\n",
+             user_may_extend = false\n",
         );
         let files = Files::none().at(Origin::MachinePolicy, p);
         let layer = files.layer(Origin::MachinePolicy).unwrap().unwrap();
@@ -306,7 +304,6 @@ mod tests {
         assert_eq!(layer.mode, Some(crate::policy::Mode::Append));
         assert_eq!(layer.denied.as_deref(), Some(&["exe".into()][..]));
         assert_eq!(layer.user_may_extend, Some(false));
-        assert_eq!(layer.confirm_each_write_back, Some(true));
     }
 
     #[test]
@@ -488,7 +485,6 @@ mod tests {
             !effective.managed,
             "the shipped file must not read as policy"
         );
-        assert!(!effective.confirm_each_write_back);
         assert!(
             effective.uncomparable_entries.is_empty(),
             "{:?}",

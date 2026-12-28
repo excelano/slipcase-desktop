@@ -593,11 +593,6 @@ fn recover_one(root: &Path, door: &Path, a: &Recover) -> Fallible {
     Ok(())
 }
 
-/// What is said where `confirm_each_write_back` is set. The key is read and not
-/// acted on, and a control that governs nothing has to say so.
-const UNCONFIRMED: &str = "`confirm_each_write_back` is set, and this version does not ask: \
-                           a save is written back as it happens.";
-
 /// DESIGN §10 asks the interface to say when settings are administered, both to
 /// set expectations and to keep somebody from reporting that the application
 /// randomly refuses to open files.
@@ -616,9 +611,6 @@ fn report_policy(outside: &Outside<'_>) {
             report = report.and("Your own configuration is not being consulted.");
         }
         outside.report(&report);
-    }
-    if effective.confirm_each_write_back {
-        outside.report(&Report::ordinary(UNCONFIRMED));
     }
     for entry in &effective.uncomparable_entries {
         outside.report(&Report::ordinary(format!(
@@ -692,7 +684,6 @@ fn settings(root: &Path, door: &Path) -> Fallible {
             policy::Notify::Important => "important",
         }
     );
-    println!("  {:<14}  as the content file is saved", "write-back");
     println!(
         "  {:<14}  {}",
         "double-click",
@@ -703,10 +694,6 @@ fn settings(root: &Path, door: &Path) -> Fallible {
     // The same sentences `report_policy` says on the way into an open, because
     // somebody who saw one there and came here to find out more should meet
     // the claim they arrived with rather than a paraphrase of it.
-    if effective.confirm_each_write_back {
-        println!("{UNCONFIRMED}");
-        println!();
-    }
     if effective.managed {
         println!("Settings on this machine are administered.");
         if effective.configuration_suppressed {

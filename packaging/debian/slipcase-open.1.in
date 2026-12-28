@@ -120,11 +120,6 @@ Extensions refused, whatever every other setting says.
 .B user_may_extend
 Whether the user's own configuration is consulted at all.
 .TP
-.B confirm_each_write_back
-Accepted and not acted on: this version writes a save back without asking, and
-.B slipcase\-open policy
-says so where the key is set.
-.TP
 .B notify
 How much is said without being asked: "important" by default, or "everything"
 for a notification on every write\-back. Nothing here can silence a question.

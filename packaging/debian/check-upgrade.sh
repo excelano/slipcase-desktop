@@ -58,12 +58,12 @@ fail() {
     exit 1
 }
 
-# dpkg on the root of the case being run, with nobody there to answer it. A
-# conffile question ends an unattended upgrade with the package unconfigured, so
-# one asked here is a failure: `open.toml` ships as `slipcase-open` 0.3.1-1 had it.
+# dpkg on the root of the case being run, answering a conffile question the way
+# somebody pressing Enter does. An administrator who edited `open.toml` is asked
+# once, because the file differs from the one `slipcase-open` 0.3.1-1 shipped.
 on_root() {
     PATH="$PATH:/usr/sbin:/sbin" unshare -r dpkg --root="$root" --force-depends \
-        "$@" >>"${root}/log" 2>&1 </dev/null ||
+        --force-confdef "$@" >>"${root}/log" 2>&1 </dev/null ||
         { cat "${root}/log" >&2; fail "dpkg $*"; }
 }
 

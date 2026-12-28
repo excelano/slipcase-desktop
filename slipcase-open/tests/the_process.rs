@@ -378,25 +378,6 @@ fn a_settings_file_that_will_not_parse_is_named_before_it_is_refused() {
     assert!(complained.contains("unclosed array"), "{complained}");
 }
 
-/// Catches a setting that is accepted and governs nothing without saying so.
-/// Not on Windows, where settings are read from the registry.
-#[cfg(unix)]
-#[test]
-fn a_setting_this_version_does_not_act_on_is_named() {
-    let world = Alone::new();
-    let config = world.path().join("config/slipcase-open");
-    std::fs::create_dir_all(&config).unwrap();
-    std::fs::write(
-        config.join("policy.toml"),
-        "confirm_each_write_back = true\n",
-    )
-    .unwrap();
-    let done = world.run(&["policy"]).output().unwrap();
-    let said = String::from_utf8_lossy(&done.stdout);
-    assert!(said.contains("confirm_each_write_back"), "{said}");
-    assert!(said.contains("does not ask"), "{said}");
-}
-
 #[test]
 fn a_lone_path_is_an_open() {
     // DESIGN §4's double-click. On Windows a packaged handler is launched with

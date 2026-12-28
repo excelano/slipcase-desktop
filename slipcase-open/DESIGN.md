@@ -250,9 +250,8 @@ Because detection is unreliable, the tool should not pretend to be invisible.
 - A session surviving a crash is recoverable on next launch, because the
   content file and the session record are still on disk (§6.3).
 
-This is truer to what the tool knows than a silent watcher, gives a place to
-surface "the content file changed — write it back?" if confirmation is wanted,
-and gives the user somewhere to look when they expect an edit to have landed.
+This is truer to what the tool knows than a silent watcher, and gives the user
+somewhere to look when they expect an edit to have landed.
 
 **Closing a session that saw no modification event offers a write-back rather
 than skipping one.** This is the only available answer to Save As. It costs one
@@ -274,11 +273,8 @@ directory living until the next launch instead of until the close.
 Warn at close and offer to proceed anyway, but do not make the warning the only
 protection. A user who chooses to go ahead should still not lose the save.
 
-**Individual write-backs during a session are not confirmed by default.** A
-repack is atomic (§7) and unremarkable, and a prompt on every save is friction
-for the common case. `confirm_each_write_back` is reserved for an archival
-audience: the key is accepted, nothing acts on it, and an open says so where it
-is set.
+**Individual write-backs during a session are not confirmed.** A repack is
+atomic (§7) and unremarkable, and a prompt on every save is friction.
 
 ### 6.3 Recovery puts back an edit whose container has not moved
 
@@ -649,7 +645,6 @@ precedence over `~/.config`.
 | User may extend | Whether the user's own additions are honored at all |
 | Replace vs. append | Must be explicit. An administrator who sets a list expecting it to be exhaustive, and instead gets it unioned with the defaults, has a silent hole |
 | Deny list | Always wins, regardless of every other setting |
-| Confirm each write-back | Accepted and not acted on, and said so where it is set (§6.2) |
 | How much is said | A threshold on §9's weights, not a list of switches; see below |
 | What a double-click opens | The content file or the flyleaf window. A preference rather than a control, so an explicit verb still does what it says; the window's checkbox writes the user's own value and is locked where a policy sets it |
 

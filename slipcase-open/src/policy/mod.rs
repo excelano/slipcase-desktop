@@ -273,11 +273,6 @@ pub struct Layer {
     /// [`Origin::Configuration`] — not another policy layer, which is
     /// administered too.
     pub user_may_extend: Option<bool>,
-    /// Whether every write-back is confirmed, rather than only the session
-    /// close. DESIGN §6.2 keeps this off by default: a repack is atomic and
-    /// unremarkable, and a prompt on every save is friction for everyone who is
-    /// not archiving.
-    pub confirm_each_write_back: Option<bool>,
     /// How much the tool says without being asked. See [`Notify`].
     pub notify: Option<Notify>,
     /// See [`DoubleClick`].
@@ -301,7 +296,6 @@ impl Layer {
             && self.mode.is_none()
             && self.denied.is_none()
             && self.user_may_extend.is_none()
-            && self.confirm_each_write_back.is_none()
             && self.notify.is_none()
             && self.double_click.is_none()
     }
@@ -374,8 +368,6 @@ pub struct Effective {
     pub managed: bool,
     /// Whether the user's own configuration was suppressed by policy.
     pub configuration_suppressed: bool,
-    /// See [`Layer::confirm_each_write_back`].
-    pub confirm_each_write_back: bool,
     /// See [`Notify`].
     ///
     /// **Read once and held, unlike the lists.** The note at the top of this
@@ -505,11 +497,6 @@ pub fn resolve(source: &dyn Source) -> std::result::Result<Effective, Error> {
         .iter()
         .any(|(o, l)| o.is_managed() && l.as_ref().is_some_and(|l| !l.says_nothing()));
 
-    let confirm = stack
-        .iter()
-        .find_map(|(_, l)| l.as_ref().and_then(|l| l.confirm_each_write_back))
-        .unwrap_or(false);
-
     let notify = stack
         .iter()
         .find_map(|(_, l)| l.as_ref().and_then(|l| l.notify))
@@ -529,7 +516,6 @@ pub fn resolve(source: &dyn Source) -> std::result::Result<Effective, Error> {
         denied,
         managed,
         configuration_suppressed: !may_extend,
-        confirm_each_write_back: confirm,
         notify,
         double_click,
         double_click_locked,
@@ -870,18 +856,5 @@ mod tests {
             ..Stack::default()
         };
         assert!(resolve(&refusing_everything).unwrap().managed);
-    }
-
-    #[test]
-    fn confirming_each_write_back_is_off_until_a_layer_asks() {
-        assert!(!resolve(&Stack::default()).unwrap().confirm_each_write_back);
-        let s = Stack {
-            configuration: Some(Layer {
-                confirm_each_write_back: Some(true),
-                ..Layer::default()
-            }),
-            ..Stack::default()
-        };
-        assert!(resolve(&s).unwrap().confirm_each_write_back);
     }
 }
