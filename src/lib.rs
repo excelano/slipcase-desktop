@@ -7,6 +7,7 @@
 #![warn(missing_docs, clippy::pedantic)]
 
 pub mod opens_with;
+pub mod session;
 mod staging;
 
 /// The messages this application draws, in the language the desktop asks for.
@@ -189,7 +190,7 @@ pub fn extract_at(container: &Path, out: &Path, watch: &Watch) -> slpc::Result<E
 ///
 /// **A file may legitimately already be at `out`, on both paths.** The one
 /// somebody named in a save dialog may exist because the dialog asked them
-/// about it and they said yes. The handover directory may hold that name
+/// about it and they said yes. A scratch directory may hold that name
 /// because it is one directory for a whole session and they opened a container
 /// with the same content file name earlier — which the conformance corpus
 /// found the moment this refused, twenty-five cases into a run that shares one
@@ -198,7 +199,7 @@ pub fn extract_at(container: &Path, out: &Path, watch: &Watch) -> slpc::Result<E
 ///
 /// Replacing is safe on both and for the same reason: `Destination` renames a
 /// finished file over the destination, and a rename replaces what is at a path
-/// rather than following it. The handover directory is additionally this
+/// rather than following it. A scratch directory is additionally this
 /// process's own, mode 0700, with nothing else able to put anything in it.
 fn copy_out(
     container: &mut slpc::Container<std::fs::File>,
@@ -528,6 +529,10 @@ pub struct Content {
     /// which is the difference between a button that is not offered and a
     /// button that does not work.
     pub unreadable: Option<String>,
+    /// Why this machine's settings would not have it opened, where they would
+    /// not. Extracting it is still offered: the person says where it goes and
+    /// nothing is launched.
+    pub refused: Option<String>,
 }
 
 impl Content {
@@ -633,12 +638,14 @@ impl Content {
             .err()
             .map(|u| u.to_string());
         let executable = executable(&container);
+        let refused = session::refused(&name);
         Some(Self {
             name,
             size,
             opens_with,
             executable,
             unreadable,
+            refused,
         })
     }
 
@@ -1188,6 +1195,7 @@ mod content_tests {
 
     fn sized(size: u64) -> Content {
         Content {
+            refused: None,
             name: "report.pdf".to_owned(),
             size,
             opens_with: None,

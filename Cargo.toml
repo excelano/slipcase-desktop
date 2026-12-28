@@ -83,29 +83,15 @@ portal-theme = "0.1"
 # links C through gtk-sys and stays off, which is what taking the defaults
 # does — naming features here would be the way to turn it on by accident.
 rfd = "0.17"
-# Hands a path to the platform's own mechanism rather than carrying a table of
-# programs to run. DESIGN.md §3.
-opener = "0.8"
-# The directory extraction goes to. Already in the tree under slpc's `fs`
-# feature, so this compiles nothing new. Named here rather than hand-rolled
-# because a directory built from a process id is wrong twice: a crashed run
-# leaves one behind for whoever next holds that id, and `create_dir` leaves it
-# readable by everyone on the machine. `TempDir` is unguessable and removes its
-# tree when it drops. DESIGN.md §5.
-#
-# It is *not* 0700, which this said until 2026-08-27 and which was the stated
-# reason for choosing it. `Builder::tempdir` goes through the umask: 0755 under
-# the common one, 0775 under Debian's, so every content file somebody pressed Open on
-# was readable by any account on the machine. Both places that make a directory
-# here now ask for 0700 explicitly. `NamedTempFile` genuinely is 0600, which is
-# how the wrong half went unnoticed — the two are different code paths and only
-# one of them was ever measured.
+# A directory for `src/opens_with.rs` to put an empty file in and ask the
+# platform about. Already in the tree under slpc's `fs` feature. A `TempDir` goes
+# through the umask, so 0700 is asked for rather than assumed.
 tempfile = "3.27"
 zip = { version = "9.1", default-features = false }
 
 # Launch Services answers `opens_with` on macOS, and it is a C API this crate
 # cannot call: `#![forbid(unsafe_code)]` is a property of this source. These
-# four carry that unsafe on our behalf, the way `rfd` and `opener` already do,
+# four carry that unsafe on our behalf, the way `rfd` already does,
 # and every call `src/opens_with.rs` makes into them is a safe function — the
 # module compiles under `forbid` with no unsafe block in it.
 #
@@ -146,8 +132,8 @@ ico = "0.5.0"
 # What the platform would open a content file with, which on Windows is a question
 # for the registry. `AssocQueryString` is the textbook answer and is a raw FFI
 # call this crate cannot make under `#![forbid(unsafe_code)]`; this is a safe
-# API over the same hive, with its unsafe inside it as `rfd` and `opener`
-# already have theirs. Pure Rust, no build script, and its three dependencies
+# API over the same hive, with its unsafe inside it as `rfd`
+# already has its. Pure Rust, no build script, and its three dependencies
 # were already in the tree under `eframe`, so it compiles one new crate.
 # DESIGN.md §3.
 #

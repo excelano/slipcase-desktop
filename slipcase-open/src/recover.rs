@@ -60,7 +60,8 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use crate::i18n::{fill, t};
-use crate::session::Session;
+use crate::identity;
+use crate::session::{self, Session};
 
 /// What a session left behind turned out to be.
 #[derive(Debug)]
@@ -248,6 +249,22 @@ pub fn state(session: &Session) -> State {
     }
 }
 
+/// Whether a session has a use for this container that replacing its content
+/// file would undo: an edit not yet written back, or an application that may
+/// still have the file open. An unedited session counts only while an instance
+/// is running, because without one it is a leftover the next open sweeps away.
+///
+/// # Errors
+///
+/// Where the container or the state directory cannot be read.
+pub fn holds(root: &Path, container: &Path, instance_running: bool) -> io::Result<bool> {
+    let wanted = identity::of(container)?;
+    Ok(session::scan(root)?
+        .iter()
+        .filter(|s| identity::of(&s.record().container).is_ok_and(|found| found == wanted))
+        .any(|s| instance_running || !state(s).is_quiet()))
+}
+
 /// The CRC-32 of a file on disk, computed the way the archive computed the one
 /// it recorded.
 ///
@@ -274,7 +291,7 @@ pub fn crc_of(path: &Path) -> io::Result<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{crc_of, state, Course, State};
+    use super::{crc_of, holds, state, Course, State};
     use crate::{extract, session, writeback};
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -293,6 +310,38 @@ mod tests {
         let mut s = session::create(root, c, name).unwrap();
         extract::extract(&mut slpc::Container::open(c).unwrap(), &mut s).unwrap();
         s
+    }
+
+    #[test]
+    fn an_edited_session_holds_its_container_with_nobody_running() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let s = opened(&root, &c, "report.pdf");
+        fs::write(s.content_path(), b"edited").unwrap();
+        assert!(holds(&root, &c, false).unwrap());
+    }
+
+    #[test]
+    fn an_unedited_session_holds_its_container_only_while_an_instance_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        opened(&root, &c, "report.pdf");
+        assert!(!holds(&root, &c, false).unwrap());
+        assert!(holds(&root, &c, true).unwrap());
+    }
+
+    #[test]
+    fn a_session_on_another_container_holds_nothing_here() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let other = container(tmp.path(), "other.pdf", b"first");
+        let s = opened(&root, &other, "other.pdf");
+        fs::write(s.content_path(), b"edited").unwrap();
+        assert!(!holds(&root, &c, true).unwrap());
+        assert!(holds(&root, &other, true).unwrap());
     }
 
     #[test]

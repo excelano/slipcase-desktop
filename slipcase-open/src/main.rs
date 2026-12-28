@@ -109,6 +109,10 @@ enum Verb {
 struct Open {
     /// The container to open.
     container: PathBuf,
+    /// Say what came of it in one line on standard output, `ok` or `err` and
+    /// the reason. For the window, which starts this and is not a terminal.
+    #[arg(long, hide = true)]
+    report: bool,
 }
 
 #[derive(Args)]
@@ -178,7 +182,10 @@ fn main() -> ExitCode {
     // clap used to refuse for us, so it is refused here in the same shape.
     let verb = match (cli.verb, cli.container) {
         (Some(verb), _) => Some(verb),
-        (None, Some(container)) => Some(Verb::Open(Open { container })),
+        (None, Some(container)) => Some(Verb::Open(Open {
+            container,
+            report: false,
+        })),
         // Neither a verb nor a container. On Windows that is the Start tile
         // being clicked, which DESIGN §12 answers with the standing list; a
         // packaged application whose tile does nothing is the first thing a
@@ -192,6 +199,7 @@ fn main() -> ExitCode {
             }
         }
     };
+    let reported = matches!(&verb, Some(Verb::Open(a)) if a.report);
     let outcome = || -> Fallible {
         let root = session::default_root()?;
         let door = endpoint::path()?;
@@ -208,7 +216,11 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             if e.downcast_ref::<AlreadySaid>().is_none() {
-                eprintln!("slipcase-open: {e}");
+                if reported {
+                    report_line(&format!("err {e}"));
+                } else {
+                    eprintln!("slipcase-open: {e}");
+                }
             }
             ExitCode::FAILURE
         }
@@ -238,7 +250,27 @@ fn say(response: &Response) -> Fallible {
     }
 }
 
+/// One line to whoever started this. The other end may have gone, which is
+/// not this program's failure.
+fn report_line(line: &str) {
+    use std::io::Write as _;
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let _ = writeln!(std::io::stdout(), "{line}");
+}
+
 fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
+    let say = |response: &Response| -> Fallible {
+        match response {
+            Response::Ok(_) if a.report => {
+                report_line("ok");
+                Ok(())
+            }
+            _ => say(response),
+        }
+    };
+    // A reported open is a press in the window. It has an error stream and no
+    // command line, so it gets what a double-click gets.
+    let typed = !a.report && from_a_command_line();
     // Resolved here, so that what goes over the wire and what the instance
     // matches against its table are the same file rather than two spellings.
     let container = std::fs::canonicalize(&a.container)
@@ -248,7 +280,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     // the error stream because that is where this program's own messages go; a
     // run whose output is piped into something still has somewhere to show a
     // refusal.
-    let voice = if std::io::stderr().is_terminal() {
+    let voice = if a.report || std::io::stderr().is_terminal() {
         Voice::Client
     } else {
         Voice::Instance
@@ -313,7 +345,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     //
     // An `open` that succeeded has a session and is not idle, so this raises
     // nothing that is then immediately put down.
-    let standing = standing();
+    let standing = standing(typed);
     if !has_a_reason_to_stay(
         instance.is_idle(),
         !instance.troubles().is_empty(),
@@ -331,7 +363,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
         // on 2026-09-06, where the first container refused after a restart said
         // nothing at all and the second, with an instance by then running, said
         // it every time.
-        see_out(&outside);
+        see_out(&outside, typed);
         return match &response {
             Response::Ok(_) => say(&response),
             Response::Err(_) if voice == Voice::Client => say(&response),
@@ -350,6 +382,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
         // Said once, on the same rule the instance narrates by: where the voice
         // is the instance's, it has already gone through the channel — which on
         // a machine with no notification service is this same error stream.
+        Response::Err(why) if a.report => report_line(&format!("err {why}")),
         Response::Err(why) if voice == Voice::Client => eprintln!("slipcase-open: {why}"),
         Response::Err(_) => {}
     }
@@ -369,7 +402,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     instance.stand_down(&outside);
     // The loop can have insisted on its last turn, and the same rule applies on
     // the way out of it as on the way out above.
-    see_out(&outside);
+    see_out(&outside, typed);
     Ok(())
 }
 
@@ -386,8 +419,8 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
 /// The same question as [`standing`] asks, and deliberately the same answer:
 /// who started this decides both whether an icon is raised and whether a dialog
 /// is worth waiting for.
-fn see_out(outside: &Outside<'_>) {
-    if !from_a_command_line() {
+fn see_out(outside: &Outside<'_>, typed: bool) {
+    if !typed {
         outside.channel.stay_until_seen();
     }
 }
@@ -678,8 +711,8 @@ fn settings(root: &Path, door: &Path) -> Fallible {
 ///
 /// Everything else — a double-click, the Start tile, the context menu — has no
 /// terminal and gets an icon that stays until it is asked to leave.
-fn standing() -> Box<dyn present::Standing> {
-    if from_a_command_line() {
+fn standing(typed: bool) -> Box<dyn present::Standing> {
+    if typed {
         return Box::new(present::Nowhere);
     }
     #[cfg(windows)]
@@ -764,10 +797,10 @@ fn stand_by(root: &Path, door: &Path) -> Fallible {
         let outside = Outside::new(&source, &Host, channel.as_ref()).saying(volume);
         let _ = resident::sweep(root, &[]);
         let mut instance = Resident::new(root);
-        let standing = standing();
+        let standing = standing(from_a_command_line());
         resident::run(listener, &mut instance, &outside, standing.as_ref())?;
         instance.stand_down(&outside);
-        see_out(&outside);
+        see_out(&outside, from_a_command_line());
         Ok(())
     }
     #[cfg(not(windows))]

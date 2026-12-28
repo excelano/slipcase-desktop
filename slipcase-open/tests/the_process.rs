@@ -383,3 +383,77 @@ fn a_lone_path_is_an_open() {
     assert_eq!(bare.status.code(), spelled.status.code());
     assert_eq!(said, String::from_utf8_lossy(&spelled.stderr));
 }
+
+/// The one line a reported open writes, read the way the window reads it.
+fn reported(child: &mut Child) -> String {
+    use std::io::BufRead as _;
+    let mut line = String::new();
+    std::io::BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    line
+}
+
+#[test]
+fn a_reported_open_says_ok_and_keeps_watching() {
+    let world = Alone::new();
+    let c = world.container("report.txt", b"first");
+
+    let mut child = world
+        .run(&["open", "--report", c.to_str().unwrap()])
+        .spawn()
+        .unwrap();
+    let said = reported(&mut child);
+    let left = finished(&mut child, Duration::from_millis(500));
+    let _ = child.kill();
+    let _ = child.wait();
+
+    assert_eq!(said, "ok\n");
+    assert!(!left, "nothing is left to write the edits back");
+}
+
+#[test]
+fn a_reported_refusal_is_one_line_with_the_reason() {
+    let world = Alone::new();
+    let c = world.container("inner.zip", b"not a document");
+    let missing = world.path().join("missing.slpc");
+
+    for (path, reason) in [(&c, "not in the allowed set"), (&missing, "missing.slpc")] {
+        let mut child = world
+            .run(&["open", "--report", path.to_str().unwrap()])
+            .spawn()
+            .unwrap();
+        let ended = finished(&mut child, Duration::from_secs(30));
+        let _ = child.kill();
+        let done = child.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&done.stdout);
+        assert!(ended, "a refusal holding nothing should return");
+        assert!(!done.status.success());
+        assert!(said.starts_with("err ") && said.contains(reason), "{said}");
+        assert_eq!(said.lines().count(), 1, "{said}");
+    }
+}
+
+#[test]
+fn a_reported_open_reaches_a_running_instance() {
+    let world = Alone::new();
+    let first = world.container("one.txt", b"first");
+    let second = world.container("two.txt", b"second");
+
+    let mut instance = world
+        .run(&["open", "--report", first.to_str().unwrap()])
+        .spawn()
+        .unwrap();
+    let up = reported(&mut instance);
+    let handed = world
+        .run(&["open", "--report", second.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let open = session::scan(&world.sessions()).unwrap().len();
+    let _ = instance.kill();
+    let _ = instance.wait();
+
+    assert_eq!(up, "ok\n");
+    assert_eq!(String::from_utf8_lossy(&handed.stdout), "ok\n");
+    assert_eq!(open, 2);
+}

@@ -33,7 +33,7 @@ use eframe::egui;
 
 use slipcase_desktop::i18n::{self, fill, t};
 use slipcase_desktop::{
-    create, extract, extract_at, why_not_a_content_file, Content, Created, Extracted, Opened,
+    create, extract_at, session, why_not_a_content_file, Content, Created, Extracted, Opened,
     RequiredKeys, Saved, Watch,
 };
 use slipcase_open::lock;
@@ -338,7 +338,7 @@ fn main() -> eframe::Result {
 
             Ok(Box::new(App {
                 opened,
-                scratch: None,
+                sessions: slipcase_open::session::default_root().ok(),
                 extraction: Extraction::Idle,
                 creating: Creating::Idle,
                 replacing: None,
@@ -353,11 +353,10 @@ fn main() -> eframe::Result {
 struct App {
     /// The container named on the command line, if there was one.
     opened: Option<Opened>,
-    /// Where extraction goes: a directory of this process's own, made on the
-    /// first Open and removed with its contents when this drops. DESIGN.md §5
-    /// keeps the application from ever writing beside the container it opened.
-    scratch: Option<tempfile::TempDir>,
-    /// What the last extraction did.
+    /// Where `slipcase-open` keeps its sessions, and beside them the locks.
+    /// `None` where this account has no state directory to keep them in.
+    sessions: Option<PathBuf>,
+    /// What the last Open or extraction did.
     extraction: Extraction,
     /// A file chosen to become the content file, waiting for a Save.
     ///
@@ -409,27 +408,21 @@ enum For {
     NewContainer,
 }
 
-/// Where an extraction is going.
-enum Target {
-    /// The scratch directory, under the content file's own name. The platform is
-    /// handed the file when it lands, which is what the Open button is.
-    Handover(PathBuf),
-    /// A path somebody named. Nothing is launched: they said where to put it,
-    /// not what to do with it.
-    Chosen(PathBuf),
-}
-
-/// What became of an extraction.
+/// What became of the content file.
 enum Extraction {
     /// Nothing has been asked for.
     Idle,
+    /// `slipcase-open` has been asked to open it and has not answered yet.
+    Opening(mpsc::Receiver<Result<(), String>>),
+    /// It is open, in a session that outlives this window.
+    Opened,
     /// A copy is under way on another thread.
     Running(Job<Extraction>),
     /// The content file is on disk, here.
     Done(PathBuf),
     /// The copy was stopped, and nothing of it was left behind.
     Cancelled,
-    /// It could not be extracted, or could not be handed over.
+    /// It could not be extracted, or could not be opened.
     Failed(String),
 }
 
@@ -467,7 +460,7 @@ enum Made {
 /// What pressing something on the card asks for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ask {
-    /// Extract to the scratch directory and hand it to the platform.
+    /// Open it, and have edits written back into the container.
     Open,
     /// Extract to somewhere a person names.
     Extract,
@@ -494,7 +487,9 @@ impl Ask {
     /// is a fact about this build, known before anything is pressed, and
     /// finding it out by pressing costs a dialog and a wait first.
     fn offered(self, content: &Content, busy: bool) -> bool {
-        !busy && (!self.decodes() || content.can_be_decoded())
+        !busy
+            && (!self.decodes() || content.can_be_decoded())
+            && (self != Self::Open || content.refused.is_none())
     }
 }
 
@@ -519,29 +514,6 @@ struct Job<T> {
     total: u64,
     /// The one message the thread sends when it is done.
     outcome: mpsc::Receiver<T>,
-}
-
-/// What to tell a person about a handover the platform refused.
-///
-/// **`opener::OpenError` prints `IO error` and nothing else** for the variant
-/// carrying an `io::Error`, deliberately: the crate puts the detail in
-/// `source()` and keeps `Display` to a category. Formatting the error itself
-/// therefore produced *the system would not open it: IO error*, which tells a
-/// person nothing about what to do next — and this is a sentence the
-/// application wrote rather than one the platform handed over, so it is this
-/// application's to get right. Found by pressing Open during the window
-/// walkthrough on 2026-08-26, against a content file the shell will not open
-/// and a security warning somebody cancelled; below the window both had said
-/// exactly what was wrong.
-///
-/// The source is preferred over the error's own wording wherever there is one,
-/// because that is where every variant this can produce keeps the platform's
-/// sentence.
-fn why(e: &opener::OpenError) -> String {
-    match std::error::Error::source(e) {
-        Some(platform) => platform.to_string(),
-        None => e.to_string(),
-    }
 }
 
 /// The colour a warning is said in, dark enough to read on a light background.
@@ -685,15 +657,49 @@ impl App {
         pressed
     }
 
+    /// Whether the content file is out in a session, saying so where it is.
+    ///
+    /// A session writes its own copy back, so replacing the content file under
+    /// one loses either the replacement or the edit.
+    fn open_elsewhere(&mut self) -> bool {
+        let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
+            return false;
+        };
+        let in_use = session::in_use(sessions, &opened.path);
+        if in_use {
+            self.said = Some(Said {
+                text: t("The content file is open. Close its session before replacing it.")
+                    .to_owned(),
+                wrong: true,
+            });
+        }
+        in_use
+    }
+
+    /// Ask for a file to become the content file, where it can be replaced.
+    fn start_replacing(&mut self, ctx: &egui::Context) {
+        if !self.open_elsewhere() {
+            self.start_picking(ctx, For::Replacement);
+        }
+    }
+
     /// Write the edits back, and show what happened.
     fn save(&mut self) {
+        if self.replacing.is_some() && self.open_elsewhere() {
+            return;
+        }
         let Some(opened) = &self.opened else {
             return;
         };
         let path = opened.path.clone();
-        let outcome = slipcase_open::session::default_root()
-            .map_err(slpc::Error::Io)
-            .and_then(|root| opened.save(self.replacing.as_deref(), &lock::dir(&root)));
+        let Some(sessions) = &self.sessions else {
+            self.said = Some(Said {
+                text: t("Not saved: this account has no folder for application state.").to_owned(),
+                wrong: true,
+            });
+            return;
+        };
+        let outcome = opened.save(self.replacing.as_deref(), &lock::dir(sessions));
 
         let said = match &outcome {
             Ok(Saved::Written) => Said {
@@ -753,10 +759,17 @@ impl App {
 
     /// Take the thread's answer, once it has one.
     fn poll(&mut self) {
-        let Extraction::Running(job) = &self.extraction else {
-            return;
+        let answer = match &self.extraction {
+            Extraction::Running(job) => job.outcome.try_recv(),
+            Extraction::Opening(answer) => answer.try_recv().map(|opened| match opened {
+                Ok(()) => Extraction::Opened,
+                Err(why) => {
+                    Extraction::Failed(fill(t("Not opened: {reason}"), &[("reason", &why)]))
+                }
+            }),
+            _ => return,
         };
-        match job.outcome.try_recv() {
+        match answer {
             Err(mpsc::TryRecvError::Empty) => {}
             Ok(finished) => self.extraction = finished,
             // The thread ended without sending, which it has no path to do.
@@ -876,12 +889,9 @@ impl App {
     /// Start extracting the content file, on a thread of its own.
     ///
     /// The window keeps drawing while it copies, which is what lets it show how
-    /// far along it is and offer to stop. One thread serves both of DESIGN.md
-    /// §5's destinations, because a content file of two gigabytes is a content
-    /// file of two gigabytes whether it is going to a scratch directory or to a
-    /// folder somebody chose. The handover happens over there too: `opener`
-    /// starts a process, and starting it is not instant either.
-    fn start_extraction(&mut self, target: Target) {
+    /// far along it is and offer to stop. Nothing is launched: a person who
+    /// said where to put the content file said where to put it.
+    fn start_extraction(&mut self, into: PathBuf) {
         let Some(opened) = &self.opened else {
             return;
         };
@@ -893,25 +903,8 @@ impl App {
 
         let theirs = watch.clone();
         std::thread::spawn(move || {
-            let copied = match &target {
-                Target::Handover(dir) => extract(&container, dir, &theirs),
-                Target::Chosen(path) => extract_at(&container, path, &theirs),
-            };
-            let finished = match copied {
-                Ok(Extracted::Done(path)) => match target {
-                    // Only the Open button launches anything. A person who said
-                    // where to put the content file said where to put it.
-                    Target::Chosen(_) => Extraction::Done(path),
-                    Target::Handover(_) => match opener::open(&path) {
-                        Ok(()) => Extraction::Done(path),
-                        // Extraction worked and the handover did not, which is a
-                        // different sentence: the content file is on disk either way.
-                        Err(e) => Extraction::Failed(fill(
-                            t("{file} was extracted, and the system would not open it: {reason}"),
-                            &[("file", &slpc::display_path(&path)), ("reason", &why(&e))],
-                        )),
-                    },
-                },
+            let finished = match extract_at(&container, &into, &theirs) {
+                Ok(Extracted::Done(path)) => Extraction::Done(path),
                 Ok(Extracted::Cancelled) => Extraction::Cancelled,
                 // The library's own wording. An encrypted content file and one
                 // compressed by a method this build lacks both arrive here, and
@@ -930,12 +923,20 @@ impl App {
         });
     }
 
-    /// Start extracting to the scratch directory, to hand to the platform.
-    fn start_handover(&mut self) {
-        match self.scratch_dir() {
-            Ok(dir) => self.start_extraction(Target::Handover(dir)),
-            Err(why) => self.extraction = Extraction::Failed(why),
-        }
+    /// Have `slipcase-open` open the content file, on a thread of its own
+    /// because a large one takes a while to come out of the container.
+    fn start_opening(&mut self, ctx: &egui::Context) {
+        let Some(opened) = &self.opened else {
+            return;
+        };
+        let container = opened.path.clone();
+        let (sender, answer) = mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = sender.send(session::start(&container));
+            ctx.request_repaint();
+        });
+        self.extraction = Extraction::Opening(answer);
     }
 
     /// Ask for a path, on a thread of its own.
@@ -1020,7 +1021,7 @@ impl App {
                 // for reading — it turns U+202E into the eight characters
                 // `\u{202E}` — and prefilling that meant Extract-to defaulted
                 // to writing a file literally called `report\u{202E}fdp.exe`,
-                // where `\` is a path separator on Windows. The handover path
+                // where `\` is a path separator on Windows. `slipcase-open`
                 // writes the real name, so the two had come to disagree.
                 //
                 // The rule SPEC §3 states is about displaying a name. A text
@@ -1072,7 +1073,7 @@ impl App {
                 last_folder::write(&path);
                 self.show(Opened::open(path));
             }
-            For::ExtractTo => self.start_extraction(Target::Chosen(path)),
+            For::ExtractTo => self.start_extraction(path),
             For::Replacement => self.take_replacement(path),
             For::NewContentFile => self.take_new_content_file(path, ctx),
             For::NewContainer => {
@@ -1260,6 +1261,86 @@ fn making(ui: &mut egui::Ui, creating: &Creating) -> bool {
     ui.button(t("Stop")).clicked()
 }
 
+/// What the card says about the content file, above what it offers to do.
+fn facts(ui: &mut egui::Ui, content: &Content, from_elsewhere: bool) {
+    // Through `slpc::display_name`, which SPEC §3 requires of anything
+    // showing a member name. A content file called `report<U+202E>fdp.exe`
+    // reads as `report.pdf` wherever the override is applied, and this
+    // label sits beside a button that hands the file to whatever the
+    // system registered for `.exe`.
+    //
+    // Measured 2026-08-27, and this is not the toolkit that applies it:
+    // egui lays glyphs out in logical order and gives every one of these
+    // characters zero advance width, so the override was never obeyed
+    // here and the name simply rendered a character short. That is the
+    // reason to escape rather than a reason not to. epaint carries a
+    // to-do to heed them, so the immunity is somebody else's omission
+    // and is scheduled to end; and a name that renders a character short
+    // is already a name this card is not telling the truth about.
+    ui.label(egui::RichText::new(slpc::display_name(&content.name).into_owned()).strong());
+    ui.label(content.size_line());
+    // Silent where the platform would not answer, rather than saying it
+    // does not know.
+    if let Some(application) = &content.opens_with {
+        ui.label(fill(
+            t("Opens with {application}"),
+            &[("application", application)],
+        ));
+    }
+    // After what the content file is, because both are true at once:
+    // the platform would open a file of that name, and this build
+    // cannot get the bytes out to give it one.
+    if let Some(why) = &content.unreadable {
+        ui.label(
+            egui::RichText::new(fill(
+                t("Cannot be opened here: {reason}"),
+                &[("reason", why)],
+            ))
+            .color(error_colour(ui.visuals())),
+        );
+    }
+    // Not drawn where the line above already says Open is out of reach.
+    if let (None, Some(why)) = (&content.unreadable, &content.refused) {
+        ui.label(
+            egui::RichText::new(fill(t("Open is off: {reason}."), &[("reason", why)]))
+                .color(warn_colour(ui.visuals())),
+        );
+    }
+    // A fact read out of the container rather than guessed from the
+    // name, which is what DESIGN.md §3's rule against a filename table
+    // forbids. Silent where the container records no mode, and on
+    // Windows where a mode bit is not what makes a file executable.
+    //
+    // In the warning colour for the reason the provenance line below is:
+    // it explains a refusal a person is about to meet — the platform
+    // will decline to run the extracted copy — and weak grey is what the
+    // walkthrough found nobody reads.
+    if content.executable {
+        ui.label(
+                    egui::RichText::new(t(
+                        "The content file is an executable file; the extracted copy will not be executable.",
+                    ))
+                    .color(warn_colour(ui.visuals())),
+                );
+    }
+
+    // Said rather than acted on. DESIGN.md §7: the content file leaves
+    // carrying whatever the container carried, and what the platform
+    // then does about it is the platform's business. In the
+    // warning colour rather than the error one, because a container
+    // arriving from elsewhere is a thing to know and not a thing that
+    // went wrong — and not in weak grey, which the walkthrough already
+    // found nobody reads.
+    if from_elsewhere {
+        ui.label(
+            egui::RichText::new(t(
+                "This container arrived from elsewhere, and the content file will carry that.",
+            ))
+            .color(warn_colour(ui.visuals())),
+        );
+    }
+}
+
 /// The content card: what it is, and what can be done with it.
 ///
 /// DESIGN.md §3, and the two explicit actions §5 names. Not a method, because
@@ -1278,214 +1359,115 @@ fn card(
     let mut asked = None;
 
     egui::Frame::group(ui.style()).show(ui, |ui| {
-            // Through `slpc::display_name`, which SPEC §3 requires of anything
-            // showing a member name. A content file called `report<U+202E>fdp.exe`
-            // reads as `report.pdf` wherever the override is applied, and this
-            // label sits beside a button that hands the file to whatever the
-            // system registered for `.exe`.
-            //
-            // Measured 2026-08-27, and this is not the toolkit that applies it:
-            // egui lays glyphs out in logical order and gives every one of these
-            // characters zero advance width, so the override was never obeyed
-            // here and the name simply rendered a character short. That is the
-            // reason to escape rather than a reason not to. epaint carries a
-            // to-do to heed them, so the immunity is somebody else's omission
-            // and is scheduled to end; and a name that renders a character short
-            // is already a name this card is not telling the truth about.
-            ui.label(egui::RichText::new(slpc::display_name(&content.name).into_owned()).strong());
-            ui.label(content.size_line());
-            // Silent where the platform would not answer, rather than saying it
-            // does not know.
-            if let Some(application) = &content.opens_with {
-                ui.label(fill(t("Opens with {application}"), &[("application", application)]));
-            }
-            // After what the content file is, because both are true at once:
-            // the platform would open a file of that name, and this build
-            // cannot get the bytes out to give it one.
-            if let Some(why) = &content.unreadable {
-                ui.label(
-                    egui::RichText::new(fill(t("Cannot be opened here: {reason}"), &[("reason", why)]))
-                        .color(error_colour(ui.visuals())),
-                );
-            }
-            // A fact read out of the container rather than guessed from the
-            // name, which is what DESIGN.md §3's rule against a filename table
-            // forbids. Silent where the container records no mode, and on
-            // Windows where a mode bit is not what makes a file executable.
-            //
-            // In the warning colour for the reason the provenance line below is:
-            // it explains a refusal a person is about to meet — the platform
-            // will decline to run the extracted copy — and weak grey is what the
-            // walkthrough found nobody reads.
-            if content.executable {
-                ui.label(
-                    egui::RichText::new(t(
-                        "The content file is an executable file; the extracted copy will not be executable.",
-                    ))
-                    .color(warn_colour(ui.visuals())),
-                );
-            }
+        facts(ui, content, from_elsewhere);
 
-            // Said rather than acted on. DESIGN.md §7: the content file leaves
-            // carrying whatever the container carried, and what the platform
-            // then does about it is the platform's business. In the
-            // warning colour rather than the error one, because a container
-            // arriving from elsewhere is a thing to know and not a thing that
-            // went wrong — and not in weak grey, which the walkthrough already
-            // found nobody reads.
-            if from_elsewhere {
-                ui.label(
-                    egui::RichText::new(t(
-                        "This container arrived from elsewhere, and the content file will carry that.",
-                    ))
-                    .color(warn_colour(ui.visuals())),
-                );
-            }
-
-            match extraction {
-                // A copy under way takes the row: there is one content file and
-                // one thread, so nothing else on this card can be asked for yet.
-                Extraction::Running(job) => {
-                    let done = job.watch.done();
-                    #[allow(clippy::cast_precision_loss)]
-                    let fraction = if job.total == 0 {
-                        1.0
-                    } else {
-                        done as f32 / job.total as f32
-                    };
-                    ui.add(egui::ProgressBar::new(fraction).show_percentage());
-                    if ui.button(t("Cancel")).clicked() {
-                        job.watch.cancel();
-                    }
-                }
-                _ => {
-                    ui.horizontal(|ui| {
-                        for (label, ask) in [
-                            (t("Open"), Ask::Open),
-                            (t("Extract…"), Ask::Extract),
-                            (t("Replace…"), Ask::Replace),
-                        ] {
-                            // Off while a dialog is up, because there is one
-                            // dialog at a time and a second press would be
-                            // silently dropped, and off where this build
-                            // cannot decode what the button would decode.
-                            let button =
-                                ui.add_enabled(ask.offered(content, busy), egui::Button::new(label));
-                            // The line above says why, and a button explaining
-                            // itself where the pointer already is saves
-                            // looking for it.
-                            let button = match &content.unreadable {
-                                Some(why) if ask.decodes() => button.on_disabled_hover_text(why),
-                                _ => button,
-                            };
-                            // Once, and only where it would do something: a
-                            // focus ring on a disabled button says press me
-                            // about a button that cannot be pressed, and a
-                            // content file this build cannot decode leaves Open
-                            // disabled.
-                            if *focus_open && ask == Ask::Open && button.enabled() {
-                                button.request_focus();
-                                *focus_open = false;
-                            }
-                            if button.clicked() {
-                                asked = Some(ask);
-                            }
-                        }
-                    });
+        match extraction {
+            // A copy under way takes the row: there is one content file and
+            // one thread, so nothing else on this card can be asked for yet.
+            Extraction::Running(job) => {
+                let done = job.watch.done();
+                #[allow(clippy::cast_precision_loss)]
+                let fraction = if job.total == 0 {
+                    1.0
+                } else {
+                    done as f32 / job.total as f32
+                };
+                ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                if ui.button(t("Cancel")).clicked() {
+                    job.watch.cancel();
                 }
             }
-
-            if let Some(file) = replacing {
+            Extraction::Opening(_) => {
+                ui.label(t("Opening…"));
+            }
+            _ => {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(fill(
-                            t("Will be replaced by {file} when this is saved."),
-                            &[("file", &file.display().to_string())],
-                        ))
-                        .italics(),
-                    );
-                    // Somewhere to go after choosing the wrong file. Without
-                    // this the only way out is closing the container.
-                    if ui.button(t("Undo")).clicked() {
-                        asked = Some(Ask::Undo);
+                    for (label, ask) in [
+                        (t("Open"), Ask::Open),
+                        (t("Extract…"), Ask::Extract),
+                        (t("Replace…"), Ask::Replace),
+                    ] {
+                        // Off while a dialog is up, because there is one
+                        // dialog at a time and a second press would be
+                        // silently dropped, and off where this build
+                        // cannot decode what the button would decode.
+                        let button =
+                            ui.add_enabled(ask.offered(content, busy), egui::Button::new(label));
+                        // The line above says why, and a button explaining
+                        // itself where the pointer already is saves
+                        // looking for it.
+                        let button = match &content.unreadable {
+                            Some(why) if ask.decodes() => button.on_disabled_hover_text(why),
+                            _ => button,
+                        };
+                        // Once, and only where it would do something: a
+                        // focus ring on a disabled button says press me
+                        // about a button that cannot be pressed, and a
+                        // content file this build cannot decode leaves Open
+                        // disabled.
+                        if *focus_open && ask == Ask::Open && button.enabled() {
+                            button.request_focus();
+                            *focus_open = false;
+                        }
+                        if button.clicked() {
+                            asked = Some(ask);
+                        }
                     }
                 });
             }
+        }
 
-            match extraction {
-                Extraction::Idle | Extraction::Running(_) => {}
-                Extraction::Done(path) => {
-                    // `display_path` strips the `\\?\` prefix and does nothing
-                    // about the name inside the path, which is the content
-                    // file's and is attacker-controlled. Both, so the line says
-                    // where the file is and what it is called.
-                    ui.label(fill(
-                        t("Extracted to {file}"),
-                        &[("file", &slpc::display_name(&slpc::display_path(path)))],
-                    ));
+        if let Some(file) = replacing {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(fill(
+                        t("Will be replaced by {file} when this is saved."),
+                        &[("file", &file.display().to_string())],
+                    ))
+                    .italics(),
+                );
+                // Somewhere to go after choosing the wrong file. Without
+                // this the only way out is closing the container.
+                if ui.button(t("Undo")).clicked() {
+                    asked = Some(Ask::Undo);
                 }
-                Extraction::Cancelled => {
-                    // True now, and it was not until 2026-08-27: extraction
-                    // used to truncate the destination before reading a byte,
-                    // so stopping destroyed a file somebody had chosen to
-                    // replace and then deleted it. Nothing is opened at the
-                    // destination until the content file is whole.
-                    ui.label(t("Stopped. Nothing was left behind."));
-                }
-                Extraction::Failed(why) => {
-                    // The same red the bar gives a save that did not happen.
-                    // An extraction that failed and one that landed are not
-                    // two shades of the same thing, and italics alone left
-                    // them looking like it.
-                    ui.label(egui::RichText::new(why).color(error_colour(ui.visuals())));
-                }
+            });
+        }
+
+        match extraction {
+            Extraction::Idle | Extraction::Running(_) | Extraction::Opening(_) => {}
+            Extraction::Opened => {
+                ui.label(t("Opened. Saves go back into this container."));
             }
-        });
+            Extraction::Done(path) => {
+                // `display_path` strips the `\\?\` prefix and does nothing
+                // about the name inside the path, which is the content
+                // file's and is attacker-controlled. Both, so the line says
+                // where the file is and what it is called.
+                ui.label(fill(
+                    t("Extracted to {file}"),
+                    &[("file", &slpc::display_name(&slpc::display_path(path)))],
+                ));
+            }
+            Extraction::Cancelled => {
+                // True now, and it was not until 2026-08-27: extraction
+                // used to truncate the destination before reading a byte,
+                // so stopping destroyed a file somebody had chosen to
+                // replace and then deleted it. Nothing is opened at the
+                // destination until the content file is whole.
+                ui.label(t("Stopped. Nothing was left behind."));
+            }
+            Extraction::Failed(why) => {
+                // The same red the bar gives a save that did not happen.
+                // An extraction that failed and one that landed are not
+                // two shades of the same thing, and italics alone left
+                // them looking like it.
+                ui.label(egui::RichText::new(why).color(error_colour(ui.visuals())));
+            }
+        }
+    });
 
     asked
-}
-
-impl App {
-    /// The scratch directory, made on first use.
-    fn scratch_dir(&mut self) -> Result<PathBuf, String> {
-        if self.scratch.is_none() {
-            let mut builder = tempfile::Builder::new();
-            builder.prefix("slipcase-");
-            // 0700 asked for rather than assumed. `tempfile`'s directories go
-            // through the umask — 0755 under the common one, 0775 under
-            // Debian's — so every content file somebody pressed Open on sat in a
-            // world-listable directory readable by any account on the machine,
-            // for the life of the process. Measured 2026-08-27. `Cargo.toml`
-            // said this crate was chosen *because* `TempDir` is 0700; it is
-            // not, and that claim is corrected there. `NamedTempFile`, which
-            // `slpc::Destination` uses, genuinely is 0600, which is why the two
-            // looked alike.
-            //
-            // Unix only, because `Permissions` has no mode elsewhere. Windows
-            // puts `%TEMP%` inside the user's profile with an inherited access
-            // list, so the directory is already private to the account; there
-            // is nothing to ask for and nothing to assume.
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt as _;
-                builder.permissions(std::fs::Permissions::from_mode(0o700));
-            }
-            let made = builder.tempdir().map_err(|e| {
-                fill(
-                    t("no temporary directory to extract into: {reason}"),
-                    &[("reason", &e.to_string())],
-                )
-            })?;
-            self.scratch = Some(made);
-        }
-        // Not `unwrap_or_default`: an empty path here would be a relative one,
-        // and extraction would land beside the working directory, which is the
-        // one thing DESIGN.md §5 says never to do.
-        match &self.scratch {
-            Some(dir) => Ok(dir.path().to_owned()),
-            None => Err(t("no temporary directory to extract into").to_owned()),
-        }
-    }
 }
 
 impl eframe::App for App {
@@ -1647,9 +1629,9 @@ impl App {
 
         match asked {
             None => {}
-            Some(Ask::Open) => self.start_handover(),
+            Some(Ask::Open) => self.start_opening(ui.ctx()),
             Some(Ask::Extract) => self.start_picking(ui.ctx(), For::ExtractTo),
-            Some(Ask::Replace) => self.start_picking(ui.ctx(), For::Replacement),
+            Some(Ask::Replace) => self.start_replacing(ui.ctx()),
             Some(Ask::Undo) => {
                 self.replacing = None;
                 self.said = None;
@@ -1660,7 +1642,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{why, App, Ask, Creating, Extraction};
+    use super::{App, Ask, Creating, Extraction};
     use slipcase_desktop::{Content, Opened};
     use slpc::toml_edit::DocumentMut;
 
@@ -1671,6 +1653,7 @@ mod tests {
             opens_with: None,
             executable: false,
             unreadable: unreadable.map(ToOwned::to_owned),
+            refused: None,
         }
     }
 
@@ -1703,6 +1686,48 @@ mod tests {
         );
     }
 
+    /// The settings decide what is opened and not what is kept, so a type they
+    /// refuse can still be extracted and replaced. The defect this catches is
+    /// Open offered for a file `slipcase-open` is going to refuse.
+    #[test]
+    fn open_is_not_offered_for_a_type_the_settings_refuse() {
+        let mut content = content(None);
+        content.refused = Some("zip files are not on the list".to_owned());
+
+        assert!(!Ask::Open.offered(&content, false));
+        assert!(Ask::Extract.offered(&content, false));
+        assert!(Ask::Replace.offered(&content, false));
+    }
+
+    /// The defect this catches is an edit thrown away by a replacement: the
+    /// session writes its own content file back over the new one, or finds the
+    /// container changed and asks which of the two to keep.
+    #[test]
+    fn a_content_file_with_an_unsaved_edit_is_not_replaced() {
+        use slipcase_open::{extract, session};
+
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let path = a_container(dir.path());
+        let sessions = dir.path().join("state").join("sessions");
+        let mut left = session::create(&sessions, &path, "report.pdf").expect("a session");
+        extract::extract(&mut slpc::Container::open(&path).expect("opens"), &mut left)
+            .expect("extracts");
+        std::fs::write(left.content_path(), b"an edit").expect("edits");
+        let before = std::fs::read(&path).expect("reads");
+
+        let chosen = dir.path().join("report-v2.pdf");
+        std::fs::write(&chosen, b"the replacement").expect("writes");
+        let mut app = app(Some(Opened::open(&path)));
+        app.sessions = Some(sessions);
+        app.take_replacement(chosen);
+        app.save();
+
+        assert_eq!(std::fs::read(&path).expect("reads"), before);
+        assert!(app.replacing.is_some(), "the choice is still waiting");
+        let (_, said) = app.notes();
+        assert!(said.is_some_and(|s| s.wrong && s.text.contains("open")));
+    }
+
     /// A dialog already up takes precedence over all of it.
     #[test]
     fn nothing_is_offered_while_a_dialog_is_up() {
@@ -1712,25 +1737,6 @@ mod tests {
                 assert!(!ask.offered(&content, true));
             }
         }
-    }
-
-    /// The defect this catches is the sentence a person reads after pressing
-    /// Open saying *IO error* and nothing else. `opener::OpenError` keeps its
-    /// `Display` to a category and puts the platform's own words in `source()`,
-    /// so formatting the error threw away the only part worth reading. Found
-    /// in the window on 2026-08-26, where a content file the shell will not
-    /// open and a cancelled security warning produced the same empty sentence.
-    #[test]
-    fn a_refused_handover_repeats_what_the_platform_said() {
-        let platform = std::io::Error::other("the specified device name is invalid");
-        let refused = opener::OpenError::Io(platform);
-
-        assert_eq!(why(&refused), "the specified device name is invalid");
-        assert_ne!(
-            why(&refused),
-            refused.to_string(),
-            "the error's own wording is the category, not the reason",
-        );
     }
 
     /// WCAG relative luminance, which is what a contrast ratio is built out of.
@@ -1807,34 +1813,11 @@ mod tests {
         }
     }
 
-    /// The directory a content file waits in is private, whatever the umask
-    /// says.
-    ///
-    /// **The defect this catches published every content file somebody pressed
-    /// Open on.** `tempfile` puts its directories through the umask — 0755
-    /// under the common one and 0775 under Debian's — so the handover
-    /// directory, and the content file inside it, were readable by every
-    /// account on the machine for the life of the process. `Cargo.toml` named
-    /// this crate's 0700 as the reason for choosing it; `NamedTempFile` is
-    /// 0600 and `TempDir` is not, and only the first had ever been measured.
-    ///
-    /// Drop the `permissions` call and this fails under any umask but 0077.
-    #[test]
-    #[cfg(unix)]
-    fn the_handover_directory_is_private() {
-        use std::os::unix::fs::PermissionsExt as _;
-
-        let mut app = app(None);
-        let dir = app.scratch_dir().expect("a scratch directory");
-        let mode = std::fs::metadata(&dir).expect("stats").permissions().mode();
-        assert_eq!(mode & 0o777, 0o700, "mode was {:o}", mode & 0o777);
-    }
-
     fn app(opened: Option<Opened>) -> App {
         let focus_open = opened.is_some();
         App {
             opened,
-            scratch: None,
+            sessions: None,
             extraction: Extraction::Idle,
             creating: Creating::Idle,
             replacing: None,
@@ -2326,7 +2309,7 @@ mod save_failure_tests {
 
         let mut app = App {
             opened: Some(Opened::open(&path)),
-            scratch: None,
+            sessions: Some(dir.path().join("sessions")),
             extraction: Extraction::Idle,
             creating: Creating::Idle,
             replacing: None,
