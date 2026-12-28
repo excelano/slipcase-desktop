@@ -348,7 +348,6 @@ fn main() -> eframe::Result {
                 creating: Creating::Idle,
                 replacing: None,
                 said: None,
-                offer_close: false,
                 picking: None,
                 focus_open,
             }))
@@ -381,8 +380,6 @@ struct App {
     creating: Creating,
     /// What the last write said, whether it saved a container or made one.
     said: Option<Said>,
-    /// Whether a session is what stands in the way, and closing it is offered.
-    offer_close: bool,
     /// A file dialog open on another thread, and what its answer is for.
     picking: Option<Picking>,
     /// Whether the Open button still has to be given keyboard focus.
@@ -524,12 +521,51 @@ impl Ask {
     }
 }
 
-/// What the last Save did, in a sentence.
+/// What the last press came to, in a sentence.
 struct Said {
     text: String,
     /// Whether it is something that went wrong, which decides its colour. A
     /// save that did not happen has to look different from one that did.
     wrong: bool,
+    /// Whether an open session is what stands in the way, and closing it is
+    /// offered beside the sentence.
+    offer_close: bool,
+}
+
+impl Said {
+    fn fine(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            wrong: false,
+            offer_close: false,
+        }
+    }
+
+    fn wrong(text: impl Into<String>) -> Self {
+        Self {
+            wrong: true,
+            ..Self::fine(text)
+        }
+    }
+
+    fn offering_close(self) -> Self {
+        Self {
+            offer_close: true,
+            ..self
+        }
+    }
+
+    /// Draw it. Returns the button beside it, if that was pressed.
+    fn show(&self, ui: &mut egui::Ui) -> Option<Pressed> {
+        let text = egui::RichText::new(&self.text);
+        ui.label(if self.wrong {
+            text.color(error_colour(ui.visuals()))
+        } else {
+            text.weak()
+        });
+        (self.offer_close && ui.button(t("Close session")).clicked())
+            .then_some(Pressed::CloseSession)
+    }
 }
 
 /// A copy under way, and what its thread will say when it stops.
@@ -545,6 +581,18 @@ struct Job<T> {
     total: u64,
     /// The one message the thread sends when it is done.
     outcome: mpsc::Receiver<T>,
+}
+
+impl<T> Job<T> {
+    fn progress(&self) -> egui::ProgressBar {
+        #[allow(clippy::cast_precision_loss)]
+        let fraction = if self.total == 0 {
+            1.0
+        } else {
+            self.watch.done() as f32 / self.total as f32
+        };
+        egui::ProgressBar::new(fraction).show_percentage()
+    }
 }
 
 /// The colour a warning is said in, dark enough to read on a light background.
@@ -614,18 +662,21 @@ impl App {
         // closed is not a file to replace the content file of the next one.
         self.replacing = None;
         self.said = None;
-        self.offer_close = false;
         self.say_what_is_waiting();
     }
 
     /// Say that the document shown is not the last one saved, where it is not.
     fn say_what_is_waiting(&mut self) {
-        let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
-            return;
-        };
-        if session::held(sessions, &opened.path) == Held::EditWaiting {
+        if self.opened.as_ref().map(|o| self.held(&o.path)) == Some(Held::EditWaiting) {
             self.said = Some(edit_waiting());
         }
+    }
+
+    /// What the content file of a container is held for.
+    fn held(&self, container: &Path) -> Held {
+        self.sessions
+            .as_ref()
+            .map_or(Held::Free, |s| session::held(s, container))
     }
 
     /// What the bar has to say about the container.
@@ -662,65 +713,44 @@ impl App {
         let (can_undo, can_redo) = history.map_or((false, false), |d| (d.can_undo(), d.can_redo()));
         let busy = self.busy();
         let mut pressed = None;
-        // Not through `press` below, which holds `pressed` for the whole panel.
-        let mut stop = false;
-        let mut close = false;
-        let mut chosen = None;
-        let mut press = |ui: &mut egui::Ui, enabled: bool, label: &str, what: Pressed| {
-            if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
-                pressed = Some(what);
-            }
-        };
         // egui 0.36 folded `TopBottomPanel` and `SidePanel` into one `Panel`.
         egui::Panel::top("bar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                press(ui, !busy, t("Open a container…"), Pressed::Open);
-                press(ui, !busy, t("New container…"), Pressed::New);
-                // Off until there is something to write, because DESIGN.md
-                // §5 does not write a container nothing has changed in and
-                // a button that does nothing should not invite a press.
-                press(ui, edited, t("Save"), Pressed::Save);
-                press(ui, can_undo, t("Undo"), Pressed::Undo);
-                press(ui, can_redo, t("Redo"), Pressed::Redo);
+                for (enabled, label, what) in [
+                    (!busy, t("Open a container…"), Pressed::Open),
+                    (!busy, t("New container…"), Pressed::New),
+                    // Off until there is something to write, because DESIGN.md
+                    // §5 does not write a container nothing has changed in and
+                    // a button that does nothing should not invite a press.
+                    (edited, t("Save"), Pressed::Save),
+                    (can_undo, t("Undo"), Pressed::Undo),
+                    (can_redo, t("Redo"), Pressed::Redo),
+                ] {
+                    if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+                        pressed = Some(what);
+                    }
+                }
                 if edited {
                     ui.label(egui::RichText::new(t("edited")).italics().weak());
                 }
-                if let Some(said) = said {
-                    let text = egui::RichText::new(&said.text);
-                    ui.label(if said.wrong {
-                        text.color(error_colour(ui.visuals()))
-                    } else {
-                        text.weak()
-                    });
-                }
-                if self.offer_close && ui.button(t("Close session")).clicked() {
-                    close = true;
-                }
-                stop = making(ui, &self.creating);
+                pressed = pressed
+                    .or(said.and_then(|said| said.show(ui)))
+                    .or(making(ui, &self.creating));
             });
             if let Some(choice) = self.double_click {
-                chosen = ui.horizontal(|ui| double_click(ui, choice)).inner;
+                pressed = pressed.or(ui.horizontal(|ui| double_click(ui, choice)).inner);
             }
         });
-        if stop {
-            return Some(Pressed::StopMaking);
-        }
-        if close {
-            return Some(Pressed::CloseSession);
-        }
-        pressed.or(chosen.map(Pressed::DoubleClick))
+        pressed
     }
 
     /// Keep what a double-click opens, and show what the settings then say.
     fn set_double_click(&mut self, to: DoubleClick) {
         if let Err(e) = self.settings.save_double_click(to) {
-            self.said = Some(Said {
-                text: fill(
-                    t("The choice was not kept: {reason}"),
-                    &[("reason", &e.to_string())],
-                ),
-                wrong: true,
-            });
+            self.said = Some(Said::wrong(fill(
+                t("The choice was not kept: {reason}"),
+                &[("reason", &e.to_string())],
+            )));
         }
         self.double_click = Choice::read(&self.settings);
     }
@@ -730,22 +760,17 @@ impl App {
     /// A session writes its own copy back, so replacing the content file under
     /// one loses either the replacement or the edit.
     fn open_elsewhere(&mut self) -> bool {
-        let (Some(sessions), Some(opened)) = (&self.sessions, &self.opened) else {
+        let Some(opened) = &self.opened else {
             return false;
         };
-        let held = session::held(sessions, &opened.path);
-        self.offer_close = held == Held::Open;
-        match held {
+        self.said = Some(match self.held(&opened.path) {
             Held::Free => return false,
-            Held::EditWaiting => self.said = Some(edit_waiting()),
-            Held::Open => {
-                self.said = Some(Said {
-                    text: t("The content file is open. Close its session before replacing it.")
-                        .to_owned(),
-                    wrong: true,
-                });
-            }
-        }
+            Held::EditWaiting => edit_waiting(),
+            Held::Open => Said::wrong(t(
+                "The content file is open. Close its session before replacing it.",
+            ))
+            .offering_close(),
+        });
         true
     }
 
@@ -755,17 +780,10 @@ impl App {
             return;
         };
         self.said = Some(match session::close(sessions, &opened.path) {
-            Ok(()) => {
-                self.offer_close = false;
-                Said {
-                    text: t("Session closed.").to_owned(),
-                    wrong: false,
-                }
+            Ok(()) => Said::fine(t("Session closed.")),
+            Err(why) => {
+                Said::wrong(fill(t("Not closed: {reason}"), &[("reason", &why)])).offering_close()
             }
-            Err(why) => Said {
-                text: fill(t("Not closed: {reason}"), &[("reason", &why)]),
-                wrong: true,
-            },
         });
     }
 
@@ -786,39 +804,27 @@ impl App {
         };
         let path = opened.path.clone();
         let Some(sessions) = &self.sessions else {
-            self.said = Some(Said {
-                text: t("Not saved: this account has no folder for application state.").to_owned(),
-                wrong: true,
-            });
+            self.said = Some(Said::wrong(t(
+                "Not saved: this account has no folder for application state.",
+            )));
             return;
         };
         let outcome = opened.save(self.replacing.as_deref(), &lock::dir(sessions));
 
         let said = match &outcome {
-            Ok(Saved::Written) => Said {
-                text: t("Saved.").to_owned(),
-                wrong: false,
-            },
-            Ok(Saved::Unchanged) => Said {
-                text: t("Nothing had changed, so nothing was written.").to_owned(),
-                wrong: false,
-            },
-            Ok(Saved::Refused(v)) => Said {
-                text: fill(
-                    t("Not saved. What was written did not read back conformant: {verdict}"),
-                    &[("verdict", &v.to_string())],
-                ),
-                wrong: true,
-            },
-            Ok(Saved::Busy) => Said {
-                text: t("Not saved: another program is writing to this container. Try again.")
-                    .to_owned(),
-                wrong: true,
-            },
-            Err(e) => Said {
-                text: fill(t("Not saved: {reason}"), &[("reason", &e.to_string())]),
-                wrong: true,
-            },
+            Ok(Saved::Written) => Said::fine(t("Saved.")),
+            Ok(Saved::Unchanged) => Said::fine(t("Nothing had changed, so nothing was written.")),
+            Ok(Saved::Refused(v)) => Said::wrong(fill(
+                t("Not saved. What was written did not read back conformant: {verdict}"),
+                &[("verdict", &v.to_string())],
+            )),
+            Ok(Saved::Busy) => Said::wrong(t(
+                "Not saved: another program is writing to this container. Try again.",
+            )),
+            Err(e) => Said::wrong(fill(
+                t("Not saved: {reason}"),
+                &[("reason", &e.to_string())],
+            )),
         };
 
         if matches!(outcome, Ok(Saved::Written)) {
@@ -840,10 +846,7 @@ impl App {
     fn take_replacement(&mut self, file: PathBuf) {
         if let Some(why) = why_not_a_content_file(&file) {
             self.replacing = None;
-            self.said = Some(Said {
-                text: why,
-                wrong: true,
-            });
+            self.said = Some(Said::wrong(why));
             return;
         }
         self.replacing = Some(file);
@@ -901,35 +904,23 @@ impl App {
                 self.show(Opened::open(&path));
                 // After `show`, which clears what the last container said.
                 self.said = Some(match provenance {
-                    None => Said {
-                        text: t("Made.").to_owned(),
-                        wrong: false,
-                    },
+                    None => Said::fine(t("Made.")),
                     // A container that does not record where its content file
                     // came from is one the card will call local, and one whose
                     // content file leaves ungated when it is extracted. Said
                     // rather than logged: the person is holding the container
                     // it is true of.
-                    Some(why) => Said {
-                        text: fill(
-                            t("Made. Where the content file came from could not be carried onto it: {reason}"),
-                            &[("reason", &why)],
-                        ),
-                        wrong: true,
-                    },
+                    Some(why) => Said::wrong(fill(
+                        t("Made. Where the content file came from could not be carried onto it: {reason}"),
+                        &[("reason", &why)],
+                    )),
                 });
             }
             Made::Stopped => {
-                self.said = Some(Said {
-                    text: t("Stopped. Nothing was left behind.").to_owned(),
-                    wrong: false,
-                });
+                self.said = Some(Said::fine(t("Stopped. Nothing was left behind.")));
             }
             Made::Failed(why) => {
-                self.said = Some(Said {
-                    text: why,
-                    wrong: true,
-                });
+                self.said = Some(Said::wrong(why));
             }
         }
     }
@@ -941,16 +932,8 @@ impl App {
     /// that it can say how far along it is and offer to stop.
     fn start_creating(&mut self, content: PathBuf, into: PathBuf, ctx: &egui::Context) {
         // A session writes its own copy back, into whatever is there by then.
-        if self
-            .sessions
-            .as_ref()
-            .is_some_and(|s| session::held(s, &into) != Held::Free)
-        {
-            self.said = Some(Said {
-                text: t("Not made: the document in that container is open or has an edit waiting. Choose another name.")
-                    .to_owned(),
-                wrong: true,
-            });
+        if self.held(&into) != Held::Free {
+            self.said = Some(Said::wrong(t("Not made: the document in that container is open or has an edit waiting. Choose another name.")));
             return;
         }
         // What the content file measures on disk, which is what the count in
@@ -1203,10 +1186,7 @@ impl App {
     fn take_new_content_file(&mut self, content: PathBuf, ctx: &egui::Context) {
         if let Some(why) = why_not_a_content_file(&content) {
             self.creating = Creating::Idle;
-            self.said = Some(Said {
-                text: why,
-                wrong: true,
-            });
+            self.said = Some(Said::wrong(why));
             return;
         }
         self.said = None;
@@ -1217,13 +1197,9 @@ impl App {
 
 /// What is said of a container whose last edit is still outside it.
 fn edit_waiting() -> Said {
-    Said {
-        text: t(
-            "The last edit to the document has not been written back. Press Open to finish that.",
-        )
-        .to_owned(),
-        wrong: true,
-    }
+    Said::wrong(t(
+        "The last edit to the document has not been written back. Press Open to finish that.",
+    ))
 }
 
 /// What a button in the bar asked for.
@@ -1239,8 +1215,8 @@ enum Pressed {
     DoubleClick(DoubleClick),
 }
 
-/// The choice of what a double-click opens. Returns the answer when it changes.
-fn double_click(ui: &mut egui::Ui, choice: Choice) -> Option<DoubleClick> {
+/// The choice of what a double-click opens. Returns a press when it changes.
+fn double_click(ui: &mut egui::Ui, choice: Choice) -> Option<Pressed> {
     let mut flyleaf = choice.opens == DoubleClick::Flyleaf;
     let label = t("Show the flyleaf when I double-click a container");
     let changed = ui
@@ -1249,11 +1225,11 @@ fn double_click(ui: &mut egui::Ui, choice: Choice) -> Option<DoubleClick> {
     if choice.locked {
         ui.label(egui::RichText::new(t("Set by your administrator")).weak());
     }
-    changed.then_some(if flyleaf {
+    changed.then_some(Pressed::DoubleClick(if flyleaf {
         DoubleClick::Flyleaf
     } else {
         DoubleClick::Content
-    })
+    }))
 }
 
 /// Take the undo and redo chords before anything can answer them itself.
@@ -1273,12 +1249,6 @@ fn chords(ui: &egui::Ui) -> (bool, bool) {
     (undo, redo)
 }
 
-/// The window before anything has been opened.
-///
-/// A function of its own for the reason `bar` and `card` are, and it earned
-/// that when it stopped being a heading and a button: this is the one state
-/// with no bar, and a container can be made from here, so what a press comes
-/// to has to appear here or nowhere. Returns the button pressed, if one was.
 /// The two ways into a container, in the order they are offered.
 ///
 /// A function rather than the constant this was until German arrived: a
@@ -1321,6 +1291,12 @@ fn row_width(ui: &egui::Ui, buttons: &[(&str, Pressed)]) -> f32 {
     labels + gaps * ui.spacing().item_spacing.x
 }
 
+/// The window before anything has been opened.
+///
+/// A function of its own for the reason `bar` and `card` are, and it earned
+/// that when it stopped being a heading and a button: this is the one state
+/// with no bar, and a container can be made from here, so what a press comes
+/// to has to appear here or nowhere. Returns the button pressed, if one was.
 fn nothing_open(
     ui: &mut egui::Ui,
     creating: &Creating,
@@ -1358,21 +1334,11 @@ fn nothing_open(
         );
         if let Some(choice) = choice {
             ui.add_space(12.0);
-            if let Some(to) = double_click(ui, choice) {
-                pressed = Some(Pressed::DoubleClick(to));
-            }
+            pressed = pressed.or(double_click(ui, choice));
         }
-        if making(ui, creating) {
-            pressed = Some(Pressed::StopMaking);
-        }
-        if let Some(said) = said {
-            let text = egui::RichText::new(&said.text);
-            ui.label(if said.wrong {
-                text.color(error_colour(ui.visuals()))
-            } else {
-                text.weak()
-            });
-        }
+        pressed = pressed
+            .or(making(ui, creating))
+            .or(said.and_then(|said| said.show(ui)));
     });
     pressed
 }
@@ -1382,26 +1348,17 @@ fn nothing_open(
 /// Drawn in two places and written once: the bar has it while a container is on
 /// screen, and the empty state has it while one is not, because a person can
 /// press New container… from either and the answer has to appear where they
-/// are looking. Returns whether stopping was asked for.
-fn making(ui: &mut egui::Ui, creating: &Creating) -> bool {
+/// are looking. Returns the press, where stopping was asked for.
+fn making(ui: &mut egui::Ui, creating: &Creating) -> Option<Pressed> {
     let Creating::Running(job) = creating else {
-        return false;
-    };
-    let done = job.watch.done();
-    #[allow(clippy::cast_precision_loss)]
-    let fraction = if job.total == 0 {
-        1.0
-    } else {
-        done as f32 / job.total as f32
+        return None;
     };
     // A width of its own, because a `ProgressBar` in a row takes whatever is
     // left and the bar's row has a sentence after it.
-    ui.add(
-        egui::ProgressBar::new(fraction)
-            .desired_width(160.0)
-            .show_percentage(),
-    );
-    ui.button(t("Stop")).clicked()
+    ui.add(job.progress().desired_width(160.0));
+    ui.button(t("Stop"))
+        .clicked()
+        .then_some(Pressed::StopMaking)
 }
 
 /// What the card says about the content file, above what it offers to do.
@@ -1508,14 +1465,7 @@ fn card(
             // A copy under way takes the row: there is one content file and
             // one thread, so nothing else on this card can be asked for yet.
             Extraction::Running(job) => {
-                let done = job.watch.done();
-                #[allow(clippy::cast_precision_loss)]
-                let fraction = if job.total == 0 {
-                    1.0
-                } else {
-                    done as f32 / job.total as f32
-                };
-                ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                ui.add(job.progress());
                 if ui.button(t("Cancel")).clicked() {
                     job.watch.cancel();
                 }
@@ -1777,7 +1727,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{policy, App, Ask, Choice, Creating, DoubleClick, Extraction};
+    use super::{policy, App, Ask, Choice, Creating, DoubleClick, Extraction, Said};
     use slipcase_desktop::{Content, Opened};
     use slpc::toml_edit::DocumentMut;
 
@@ -1963,7 +1913,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary directory");
         let mut app = app(Some(Opened::open(a_container(dir.path()))));
         assert!(!drawn(&mut app).contains("Close session"));
-        app.offer_close = true;
+        app.said = Some(Said::wrong("in the way").offering_close());
         assert!(drawn(&mut app).contains("Close session"));
     }
 
@@ -2131,7 +2081,6 @@ mod tests {
             creating: Creating::Idle,
             replacing: None,
             said: None,
-            offer_close: false,
             picking: None,
             focus_open,
         }
@@ -2626,7 +2575,6 @@ mod save_failure_tests {
             creating: Creating::Idle,
             replacing: None,
             said: None,
-            offer_close: false,
             picking: None,
             focus_open: true,
         };

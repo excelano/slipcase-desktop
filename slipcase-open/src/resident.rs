@@ -28,7 +28,7 @@ use crate::flow::{self, Lingering, Opened};
 use crate::i18n::{fill, t};
 use crate::ipc::{Request, Response, Voice};
 use crate::outside::Outside;
-use crate::present::{Answer, Choice, Question, Report};
+use crate::present::{Answer, Choice, Chosen, Listed, Mood, Question, Report, Standing, Trouble};
 use crate::recover;
 use crate::session::{self, Session};
 use crate::table::Table;
@@ -110,7 +110,7 @@ pub struct Resident {
     /// no session behind to re-read the trouble from, so the toast saying so
     /// was the only record there was, and a toast that was missed is a trouble
     /// that never happened.
-    troubles: Vec<crate::present::Trouble>,
+    troubles: Vec<Trouble>,
     /// When a save last went back into a container, for the moment of colour
     /// that says so. `None` until one has.
     wrote_back: Option<Instant>,
@@ -165,6 +165,19 @@ impl Resident {
         self.holds_for = None;
     }
 
+    /// Put back every edit a stopped instance left whose container has not
+    /// moved. A question is left for the open that needs it answered.
+    pub fn put_back_what_was_left(&mut self, outside: &Outside<'_>) {
+        let Ok(left) = session::scan(&self.root) else {
+            return;
+        };
+        for session in left {
+            if recover::state(&session).course() == recover::Course::WriteBack {
+                self.put_it_back(session, outside);
+            }
+        }
+    }
+
     /// Put back an edit that never reached its container.
     ///
     /// **DESIGN §6.3: this one is not a question.** `recover` only
@@ -179,21 +192,8 @@ impl Resident {
     /// against it is somebody seeing what happened while the container is still
     /// in front of them. So the report is `ordinary` rather than `routine`: no
     /// setting drops it.
-    /// Put back every edit a stopped instance left whose container has not
-    /// moved. A question is left for the open that needs it answered.
-    pub fn put_back_what_was_left(&mut self, outside: &Outside<'_>) {
-        let Ok(left) = session::scan(&self.root) else {
-            return;
-        };
-        for session in left {
-            if recover::state(&session).course() == recover::Course::WriteBack {
-                self.put_it_back(session, outside);
-            }
-        }
-    }
-
     fn put_it_back(&mut self, mut session: Session, outside: &Outside<'_>) {
-        let name = slpc::display_name(&session.record().content_name).into_owned();
+        let name = session.display_name();
         let into = slpc::display_path(&session.record().container);
         match writeback::write_back(&mut session) {
             Ok(()) => {
@@ -210,12 +210,7 @@ impl Resident {
                 // An application still in the directory has a next save to
                 // land somewhere. Once it is done, this is an unchanged
                 // leftover, and swept as one.
-                if !crate::watch::siblings_present(
-                    &session.content_dir(),
-                    &session.record().content_name,
-                )
-                .unwrap_or(true)
-                {
+                if !session.application_is_working() {
                     let _ = session.remove();
                 }
             }
@@ -223,16 +218,10 @@ impl Resident {
                 // The session stays, which is what makes a second attempt
                 // possible, and the icon carries it: an edit that is nowhere
                 // but a session directory is exactly what orange is for.
-                outside.report(
-                    &Report::interrupt(fill(
-                        t("{name} could not be written back."),
-                        &[("name", &name)],
-                    ))
-                    .and(e.to_string()),
-                );
+                outside.report(&not_written_back(&name, &e));
                 self.note(
-                    crate::present::Mood::AtRisk,
-                    format!("recover:{}", id_of(&session)),
+                    Mood::AtRisk,
+                    format!("recover:{}", session.id()),
                     format!("{name} - an edit is not in its container"),
                 );
             }
@@ -244,15 +233,14 @@ impl Resident {
     /// The same one twice is one trouble. A container that will not open is a
     /// container somebody is likely to double-click again, and three identical
     /// lines in a menu say nothing the first did not.
-    fn note(&mut self, mood: crate::present::Mood, id: impl Into<String>, summary: String) {
+    fn note(&mut self, mood: Mood, id: impl Into<String>, summary: String) {
         let id = id.into();
         if let Some(had) = self.troubles.iter_mut().find(|t| t.id == id) {
             had.mood = mood;
             had.summary = summary;
             return;
         }
-        self.troubles
-            .push(crate::present::Trouble { id, mood, summary });
+        self.troubles.push(Trouble { id, mood, summary });
     }
 
     /// Put down a trouble that has been read.
@@ -262,7 +250,7 @@ impl Resident {
 
     /// What the standing list is coloured for.
     #[must_use]
-    pub fn troubles(&self) -> &[crate::present::Trouble] {
+    pub fn troubles(&self) -> &[Trouble] {
         &self.troubles
     }
 
@@ -275,8 +263,7 @@ impl Resident {
     /// clears the colour, with nothing to dismiss and nothing that can fall out
     /// of step with what is on disk.
     #[must_use]
-    pub fn mood(&self) -> crate::present::Mood {
-        use crate::present::Mood;
+    pub fn mood(&self) -> Mood {
         let worst = self
             .troubles
             .iter()
@@ -318,10 +305,7 @@ impl Resident {
                     outside,
                     Report::ordinary(fill(
                         t("{name} is already open; brought forward."),
-                        &[(
-                            "name",
-                            &slpc::display_name(&open.session().record().content_name),
-                        )],
+                        &[("name", &open.session().display_name())],
                     )),
                 ),
                 Err(e) => refuse(
@@ -376,7 +360,7 @@ impl Resident {
                             .and(t("Nothing was extracted and nothing was run.")),
                     );
                     self.note(
-                        crate::present::Mood::Danger,
+                        Mood::Danger,
                         format!("content:{}", container.display()),
                         format!("{named} - is {}, not a document", what.describes()),
                     );
@@ -393,15 +377,15 @@ impl Resident {
                 // that produces no document and no window has to say something
                 // that outlasts a banner, or the tool appears not to work.
                 self.note(
-                    crate::present::Mood::Look,
+                    Mood::Look,
                     format!("open:{}", container.display()),
                     format!("{named} - did not open: {e}"),
                 );
                 refuse(voice, outside, e.to_string())
             }
             Ok(opened) => {
-                let name = slpc::display_name(&opened.session().record().content_name).into_owned();
-                let session_id = id_of(opened.session());
+                let name = opened.session().display_name();
+                let session_id = opened.session().id();
                 let mut report = Report::routine(fill(t("{name} is open."), &[("name", &name)]))
                     .and(fill(t("Session {id}"), &[("id", &session_id)]));
                 if opened.mark != slpc::provenance::Mark::Silent {
@@ -431,14 +415,8 @@ impl Resident {
         container: &Path,
         outside: &Outside<'_>,
     ) -> Result<bool, String> {
-        let want = crate::identity::of(container).map_err(|e| e.to_string())?;
-        let sessions = session::scan(&self.root).map_err(|e| e.to_string())?;
+        let sessions = recover::sessions_on(&self.root, container).map_err(|e| e.to_string())?;
         for left in sessions {
-            // A container the record names that has since gone cannot be the
-            // one being opened, so it is not this invocation's business.
-            if !crate::identity::of(&left.record().container).is_ok_and(|is| is == want) {
-                continue;
-            }
             let state = recover::state(&left);
             match state.course() {
                 // Nothing was lost; the sweep will take it.
@@ -453,7 +431,7 @@ impl Resident {
                 }
                 recover::Course::Ask => {}
             }
-            let about = id_of(&left);
+            let about = left.id();
             // Already asked, and still waiting. Asking again would put a second
             // copy of the same question in the message list, and answering
             // either would leave the other one behind.
@@ -464,7 +442,7 @@ impl Resident {
                 about: about.clone(),
                 summary: fill(
                     t("{name} was left behind."),
-                    &[("name", &slpc::display_name(&left.record().content_name))],
+                    &[("name", &left.display_name())],
                 ),
                 // Short, because a notification body is one paragraph however
                 // it is written. The container is named because that is what
@@ -478,7 +456,7 @@ impl Resident {
                     ),
                     t("It will open once you have decided.").into(),
                 ],
-                choices: vec![Choice::WriteBack, Choice::Discard, Choice::Reveal],
+                choices: every_choice(),
             });
             self.pending.push(Pending {
                 about,
@@ -496,75 +474,34 @@ impl Resident {
     /// One source for both surfaces: `list` puts the id back in front and hands
     /// the lines to the command line, and DESIGN §12's standing list takes the
     /// pieces, because a menu needs the id to act on and no room to show it.
-    pub(crate) fn listed(&self) -> Vec<crate::present::Listed> {
-        let mut out: Vec<crate::present::Listed> = self
-            .sessions
+    pub(crate) fn listed(&self) -> Vec<Listed> {
+        let open = self.sessions.iter().map(|o| {
+            let s = o.session();
+            live(
+                s,
+                &format!("open, {} write-back(s)", s.record().write_backs),
+            )
+        });
+        let lingering = self
+            .lingering
             .iter()
-            .map(|o| crate::present::Listed {
-                id: id_of(o.session()),
-                content_name: slpc::display_name(&o.session().record().content_name).into_owned(),
-                label: format!(
-                    "{}  open, {} write-back(s)",
-                    slpc::display_name(&o.session().record().content_name),
-                    o.session().record().write_backs
-                ),
-                live: true,
-                needs_a_person: false,
-                write_backs: Some(o.session().record().write_backs),
-                container: o.session().record().container.clone(),
-            })
-            .collect();
-        out.extend(self.lingering.iter().map(|l| crate::present::Listed {
-            id: id_of(l.session()),
-            content_name: slpc::display_name(&l.session().record().content_name).into_owned(),
-            label: format!(
-                "{}  closed, waiting for the application to finish",
-                slpc::display_name(&l.session().record().content_name)
-            ),
-            live: true,
-            needs_a_person: false,
-            write_backs: Some(l.session().record().write_backs),
-            container: l.session().record().container.clone(),
-        }));
-        out.extend(self.pending.iter().map(|p| crate::present::Listed {
-            id: p.about.clone(),
-            content_name: slpc::display_name(&p.session.record().content_name).into_owned(),
-            label: format!(
-                "{}  {}, waiting for you",
-                slpc::display_name(&p.session.record().content_name),
-                recover::state(&p.session)
-            ),
-            live: false,
-            needs_a_person: true,
-            write_backs: None,
-            container: p.session.record().container.clone(),
-        }));
+            .map(|l| live(l.session(), "closed, waiting for the application to finish"));
+        let pending = self.pending.iter().map(|p| {
+            let what = format!("{}, waiting for you", recover::state(&p.session));
+            left_behind(&p.session, &what, true)
+        });
+        let mut out: Vec<Listed> = open.chain(lingering).chain(pending).collect();
 
         // Everything above is also a directory under the root, so a scan that
         // did not know what was held would report each of them twice.
         let held = self.held_directories();
-        if let Ok(left) = session::scan(&self.root) {
-            for s in left
-                .iter()
-                .filter(|s| !held.contains(&s.dir().to_path_buf()))
-            {
-                out.push(crate::present::Listed {
-                    id: id_of(s),
-                    content_name: slpc::display_name(&s.record().content_name).into_owned(),
-                    label: format!(
-                        "{}  {}",
-                        slpc::display_name(&s.record().content_name),
-                        recover::state(s)
-                    ),
-                    live: false,
-                    // DESIGN §6.3: what needs nobody is swept and never spoken
-                    // of. Listing it in a standing surface is furniture.
-                    needs_a_person: recover::state(s).needs_a_person(),
-                    write_backs: None,
-                    container: s.record().container.clone(),
-                });
-            }
-        }
+        let left = session::scan(&self.root).unwrap_or_default();
+        out.extend(left.iter().filter(|s| !held.contains(&s.dir())).map(|s| {
+            let state = recover::state(s);
+            // DESIGN §6.3: what needs nobody is swept and never spoken of.
+            // Listing it in a standing surface is furniture.
+            left_behind(s, &state.to_string(), state.needs_a_person())
+        }));
         out
     }
 
@@ -582,29 +519,20 @@ impl Resident {
 
     /// Every session directory this instance is holding, in any of its three
     /// lists.
-    fn held_directories(&self) -> Vec<PathBuf> {
-        self.sessions
-            .iter()
-            .map(|o| o.session().dir().to_path_buf())
-            .chain(
-                self.lingering
-                    .iter()
-                    .map(|l| l.session().dir().to_path_buf()),
-            )
-            .chain(self.pending.iter().map(|p| p.session.dir().to_path_buf()))
-            .collect()
+    fn held_directories(&self) -> Vec<&Path> {
+        let open = self.sessions.iter().map(|o| o.session().dir());
+        let lingering = self.lingering.iter().map(|l| l.session().dir());
+        let pending = self.pending.iter().map(|p| p.session.dir());
+        open.chain(lingering).chain(pending).collect()
     }
 
     fn close(&mut self, id: &str) -> Response {
-        let Some(container) = self
+        let container = self
             .sessions
             .iter()
-            .find(|o| id_of(o.session()) == id)
-            .map(|o| o.session().record().container.clone())
-        else {
-            return Response::Err(format!("no open session {id}"));
-        };
-        let Some(opened) = self.sessions.remove(&container) else {
+            .find(|o| o.session().id() == id)
+            .map(|o| o.session().record().container.clone());
+        let Some(opened) = container.and_then(|c| self.sessions.remove(&c)) else {
             return Response::Err(format!("no open session {id}"));
         };
         match opened.close() {
@@ -653,12 +581,12 @@ impl Resident {
                         outside.report(
                             &Report::routine(fill(
                                 t("{name} written back."),
-                                &[("name", &slpc::display_name(&s.record().content_name))],
+                                &[("name", &s.display_name())],
                             ))
                             .and(t("Saves from here on are written back quietly.")),
                         );
                     }
-                    landed.push(id_of(s));
+                    landed.push(s.id());
                     wrote_back.push(s.record().container.clone());
                 }
                 Ok(false) => {}
@@ -667,7 +595,7 @@ impl Resident {
                 // close at the user's hand, and a save that did not land is the
                 // thing they most need to know did not.
                 Err(e) => {
-                    let id = id_of(open.session());
+                    let id = open.session().id();
                     // Tried again every turn, so said once and left standing.
                     let standing = format!("writeback:{id}");
                     if matches!(e, writeback::Error::Busy)
@@ -675,15 +603,8 @@ impl Resident {
                     {
                         continue;
                     }
-                    let name =
-                        slpc::display_name(&open.session().record().content_name).into_owned();
-                    outside.report(
-                        &Report::interrupt(fill(
-                            t("{name} could not be written back."),
-                            &[("name", &name)],
-                        ))
-                        .and(e.to_string()),
-                    );
+                    let name = open.session().display_name();
+                    outside.report(&not_written_back(&name, &e));
                     failed.push((id, name));
                 }
             }
@@ -705,7 +626,7 @@ impl Resident {
         // while they were typing into the very document that did not save.
         for (id, name) in failed {
             self.note(
-                crate::present::Mood::AtRisk,
+                Mood::AtRisk,
                 format!("writeback:{id}"),
                 format!("{name} - a save did not reach its container"),
             );
@@ -726,10 +647,10 @@ impl Resident {
                 still_waiting.push(lingering);
                 continue;
             }
-            let about = id_of(lingering.session());
+            let about = lingering.session().id();
             let session = lingering.into_session();
             let state = recover::state(&session);
-            let name = slpc::display_name(&session.record().content_name).into_owned();
+            let name = session.display_name();
             // DESIGN §6.3: equal to what the container holds means nothing was
             // lost, so clean up and say nothing. This is that case arriving
             // while the process is still alive to see it, which is what DESIGN
@@ -766,7 +687,7 @@ impl Resident {
                         )],
                     ),
                 ],
-                choices: vec![Choice::WriteBack, Choice::Discard, Choice::Reveal],
+                choices: every_choice(),
             });
             self.pending.push(Pending {
                 about,
@@ -810,16 +731,13 @@ impl Resident {
                 about: pending.about.clone(),
                 summary: fill(
                     t("{name} is still waiting."),
-                    &[(
-                        "name",
-                        &slpc::display_name(&pending.session.record().content_name),
-                    )],
+                    &[("name", &pending.session.display_name())],
                 ),
                 detail: vec![fill(
                     t("The content file is in {folder}"),
                     &[("folder", &dir.display().to_string())],
                 )],
-                choices: vec![Choice::WriteBack, Choice::Discard, Choice::Reveal],
+                choices: every_choice(),
             };
             if let Err(e) = outside.launcher.launch(&dir) {
                 outside.report(&Report::ordinary(fill(
@@ -837,7 +755,7 @@ impl Resident {
         let mut pending = self.pending.remove(at);
         outside.channel.withdraw(&pending.about);
         // Owned, because what follows moves the session out from under it.
-        let name = slpc::display_name(&pending.session.record().content_name).into_owned();
+        let name = pending.session.display_name();
         match answer.choice {
             Choice::WriteBack => match writeback::write_back(&mut pending.session) {
                 Ok(()) => {
@@ -858,13 +776,7 @@ impl Resident {
                     // was, which is what makes a second attempt possible, and
                     // the question goes back so there is something to make it
                     // with.
-                    outside.report(
-                        &Report::interrupt(fill(
-                            t("{name} could not be written back."),
-                            &[("name", &name)],
-                        ))
-                        .and(e.to_string()),
-                    );
+                    outside.report(&not_written_back(&name, &e));
                     pending.asked = Instant::now();
                     self.pending.push(pending);
                     return;
@@ -911,10 +823,7 @@ impl Resident {
         outside.report(
             &Report::ordinary(fill(
                 t("{name} is still undecided."),
-                &[(
-                    "name",
-                    &slpc::display_name(&pending.session.record().content_name),
-                )],
+                &[("name", &pending.session.display_name())],
             ))
             .and(format!(
                 "slipcase-open recover {} --write-back",
@@ -953,7 +862,7 @@ impl Resident {
                 outside.report(
                     &Report::ordinary(fill(
                         t("{name} was closed while its application was still working."),
-                        &[("name", &slpc::display_name(&session.record().content_name))],
+                        &[("name", &session.display_name())],
                     ))
                     .and(t("It is left for recovery: run `slipcase-open sessions`.")),
                 );
@@ -965,12 +874,40 @@ impl Resident {
     }
 }
 
-/// The name `list` prints and `close` takes back.
-#[must_use]
-pub fn id_of(s: &Session) -> String {
-    s.dir()
-        .file_name()
-        .map_or_else(|| "?".to_string(), |n| n.to_string_lossy().into_owned())
+/// A session an instance has: open, or closed and still being watched.
+fn live(session: &Session, what: &str) -> Listed {
+    Listed {
+        live: true,
+        write_backs: Some(session.record().write_backs),
+        ..left_behind(session, what, false)
+    }
+}
+
+/// A session nobody is watching, and what has become of it.
+fn left_behind(session: &Session, what: &str, needs_a_person: bool) -> Listed {
+    let content_name = session.display_name();
+    Listed {
+        id: session.id(),
+        label: format!("{content_name}  {what}"),
+        content_name,
+        live: false,
+        needs_a_person,
+        write_backs: None,
+        container: session.record().container.clone(),
+    }
+}
+
+/// What can be done about an edit only a person can decide on.
+fn every_choice() -> Vec<Choice> {
+    vec![Choice::WriteBack, Choice::Discard, Choice::Reveal]
+}
+
+fn not_written_back(name: &str, why: &writeback::Error) -> Report {
+    Report::interrupt(fill(
+        t("{name} could not be written back."),
+        &[("name", name)],
+    ))
+    .and(why.to_string())
 }
 
 /// A report said once: through the channel where the client has nowhere to show
@@ -1042,7 +979,7 @@ pub fn run(
     listener: crate::endpoint::Listener,
     resident: &mut Resident,
     outside: &Outside<'_>,
-    standing: &dyn crate::present::Standing,
+    standing: &dyn Standing,
 ) -> io::Result<()> {
     // A question with somewhere to keep being seen is not on a clock. See
     // `HELD`, whose reasoning is entirely about a process staying alive for a
@@ -1050,9 +987,9 @@ pub fn run(
     if standing.holding() {
         resident.let_questions_stand();
     }
-    let mut shown: Vec<crate::present::Listed> = Vec::new();
-    let mut carried: Vec<crate::present::Trouble> = Vec::new();
-    let mut wearing = crate::present::Mood::Settled;
+    let mut shown: Vec<Listed> = Vec::new();
+    let mut carried: Vec<Trouble> = Vec::new();
+    let mut wearing = Mood::Settled;
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         // A caller that went away between connecting and being read is not an
@@ -1091,14 +1028,19 @@ pub fn run(
         // own — [`PULSE`] expires with nothing else happening — which is what
         // takes the icon back to blue after a save without needing a timer of
         // its own anywhere.
-        let listed = resident.listed();
-        let troubles = resident.troubles().to_vec();
-        let mood = resident.mood();
-        if (&listed, &troubles, mood) != (&shown, &carried, wearing) {
-            standing.show(&listed, &troubles, mood);
-            shown = listed;
-            carried = troubles;
-            wearing = mood;
+        //
+        // Not asked for where nothing shows it: saying what became of a session
+        // left behind reads its content file from end to end.
+        if standing.holding() {
+            let listed = resident.listed();
+            let troubles = resident.troubles().to_vec();
+            let mood = resident.mood();
+            if (&listed, &troubles, mood) != (&shown, &carried, wearing) {
+                standing.show(&listed, &troubles, mood);
+                shown = listed;
+                carried = troubles;
+                wearing = mood;
+            }
         }
         let mut leaving = false;
         for chosen in standing.taken() {
@@ -1106,12 +1048,12 @@ pub fn run(
                 // Somebody has read it. Nothing else happens: the trouble was
                 // the record that it happened at all, and putting it down is
                 // the person saying they have the record now.
-                crate::present::Chosen::Dismiss(id) => resident.dismiss(&id),
+                Chosen::Dismiss(id) => resident.dismiss(&id),
                 // The same ending as interrupting the command line, and the
                 // menu item says so: every session stays where it is and stays
                 // recoverable.
-                crate::present::Chosen::Quit => leaving = true,
-                crate::present::Chosen::View(container) => {
+                Chosen::Quit => leaving = true,
+                Chosen::View(container) => {
                     if let Err(e) = crate::window::show(Some(&container)) {
                         outside.report(
                             &Report::interrupt(t("The window could not be started."))
@@ -1131,7 +1073,7 @@ pub fn run(
         //
         // **Where there is a standing list the rule does not apply**, and that
         // is a change rather than an exception — see
-        // [`crate::present::Standing::holding`]. The rule was written for a
+        // [`Standing::holding`]. The rule was written for a
         // process with no face: nothing for it to be, so no reason for it to
         // be. An icon gives warnings somewhere to live, and a warning raised by
         // a process on its way out has nowhere to go.

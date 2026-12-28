@@ -345,7 +345,7 @@ fn packs(c: &Case, opened: &Opened, scratch: &Path, report: &mut Report) -> bool
     }
     // A failure here is already reported by `extracts`, which asks the same
     // question first.
-    let Ok(content) = opened.extract_to(scratch) else {
+    let Ok(content) = extract_into(opened, scratch) else {
         return true;
     };
     // Named after the case rather than after the content file, because content
@@ -925,6 +925,15 @@ fn top_level_keys(opened: &Opened) -> Vec<String> {
     })
 }
 
+/// Extract the content file into `dir` under its own name, which `content_path`
+/// keeps a file where Windows would find a device.
+fn extract_into(opened: &Opened, dir: &Path) -> slpc::Result<PathBuf> {
+    let container = slpc::Container::open(&opened.path)?;
+    let out = slpc::content_path(dir, container.content_name())?;
+    extract_at(&opened.path, &out, &Watch::new())?;
+    Ok(out)
+}
+
 /// Whether the content file came out whole, and whether a refusal was one
 /// SPEC §2.5 allows.
 fn extracts(c: &Case, opened: &Opened, scratch: &Path, report: &mut Report) -> bool {
@@ -936,7 +945,7 @@ fn extracts(c: &Case, opened: &Opened, scratch: &Path, report: &mut Report) -> b
     // it was.
     let foretold = opened.content.as_ref().and_then(|p| p.unreadable.clone());
 
-    match opened.extract_to(scratch) {
+    match extract_into(opened, scratch) {
         Ok(path) => {
             if let Some(why) = &foretold {
                 report.disagree(

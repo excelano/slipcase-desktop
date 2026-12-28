@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <!--
-  The Win32 application manifest embedded in slipcase-desktop.exe, and the only
-  thing in it is the DPI declaration.
+  The Win32 application manifest embedded in both programs, and the only thing
+  in it is the DPI declaration.
 
   WHY IT EXISTS
 
-  winit sets per-monitor DPI awareness at run time, inside `EventLoop::new`, and
-  a measurement of the running packaged process confirms it: PER_MONITOR_AWARE.
-  Two things are still worth declaring it for. The certification kit reads this
-  manifest rather than the process and reported the application as not DPI aware
-  because there was nothing here to read. And a declaration takes effect before
-  any of this program's code runs, where the run-time call leaves a window —
-  brief, possibly empty, but not nothing — in which the process exists at the
-  wrong awareness.
+  `slipcase-open.exe` calls nothing that sets DPI awareness, so without this the
+  process is unaware and Windows bitmap-stretches the refusal dialog and the
+  notification-area icon, which are all a person sees of it.
+
+  `slipcase-desktop.exe` is aware either way, because winit sets it at run time
+  inside `EventLoop::new`. The certification kit reads this file rather than the
+  process, and a declaration takes effect before any of the program's code runs.
 
   WHY IT IS NOT A BUILD STEP
 

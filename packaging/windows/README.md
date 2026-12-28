@@ -30,7 +30,7 @@ package's registry writes are virtualized.
 | `install.ps1` | Writes the registry keys, copies the files, makes the Start menu shortcut |
 | `uninstall.ps1` | Removes all of it. Copied into the install directory, because Add/Remove Programs points at it and a checkout may be gone |
 | `slipcase-open*.ico` | The tray's icons, one per state. `make-state-icons.ps1` tints them from the plain one |
-| `*.manifest` | The Win32 application manifests each `build.rs` embeds |
+| `slipcase.manifest` | The Win32 application manifest each `build.rs` embeds |
 | `policy/` | The ADMX and ADML pair, which is not in the package |
 | `slipcase.ico` | The icon, nine sizes. Built from the Linux SVG, not drawn separately |
 | `assets/` | The five PNGs `AppxManifest.xml` names, from the same SVG. Committed for the same reason the `.ico` is |

@@ -185,12 +185,6 @@ impl State {
         self.course() == Course::Ask
     }
 
-    /// Whether this one is recovery's own to put back.
-    #[must_use]
-    pub fn is_ours_to_write_back(&self) -> bool {
-        self.course() == Course::WriteBack
-    }
-
     /// Whether it can be removed with nothing said.
     ///
     /// **Not `!needs_a_person()`**, which is what it used to be and what would
@@ -466,11 +460,6 @@ mod tests {
             assert_eq!(state.course(), want, "{state:?}");
             assert_eq!(state.is_quiet(), want == Course::Sweep, "{state:?}");
             assert_eq!(state.needs_a_person(), want == Course::Ask, "{state:?}");
-            assert_eq!(
-                state.is_ours_to_write_back(),
-                want == Course::WriteBack,
-                "{state:?}"
-            );
         }
     }
 

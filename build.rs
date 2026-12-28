@@ -5,7 +5,7 @@
 //! nothing compiles C and that a build needs a Rust toolchain and nothing else.
 //! This holds to both: it prints two linker arguments and the linker that was
 //! already linking the binary embeds
-//! `packaging/windows/slipcase-desktop.manifest`. No resource compiler, no
+//! `packaging/windows/slipcase.manifest`. No resource compiler, no
 //! object file, nothing compiled that was not compiled before.
 //!
 //! The distinction matters because the obvious way to do this is `rc.exe` or
@@ -31,7 +31,7 @@ fn main() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("packaging")
         .join("windows")
-        .join("slipcase-desktop.manifest");
+        .join("slipcase.manifest");
 
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={}", manifest.display());

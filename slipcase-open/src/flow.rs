@@ -161,16 +161,7 @@ impl Lingering {
         if self.quiet_since.elapsed() < quiet {
             return false;
         }
-        // Unreadable means the answer is not known, and the safe reading of not
-        // known is that the application is still there. A directory that has
-        // gone is the other case and settles: there is nothing left to wait
-        // for, and what remains is a recovery record naming a content file that
-        // is not on disk, which `recover` reports.
-        !crate::watch::siblings_present(
-            &self.session.content_dir(),
-            &self.session.record().content_name,
-        )
-        .unwrap_or(true)
+        !self.session.application_is_working()
     }
 
     /// Give up the watch and hand back the session, for the caller that is
@@ -316,19 +307,6 @@ impl Opened {
         self.saw_content_change
     }
 
-    /// Whether the target application has anything of its own in the content
-    /// directory (DESIGN §6.1).
-    ///
-    /// # Errors
-    ///
-    /// Where the content directory cannot be read.
-    pub fn application_is_working(&self) -> std::io::Result<bool> {
-        crate::watch::siblings_present(
-            &self.session.content_dir(),
-            &self.session.record().content_name,
-        )
-    }
-
     /// Take whatever the watch has to say, and write back once if the content
     /// file was among it.
     ///
@@ -439,7 +417,7 @@ impl Opened {
         // whether the directory goes now or is handed to recovery, so that an
         // editor still holding the content file has somewhere for its next
         // save to land and the next launch asks about it.
-        if self.application_is_working().unwrap_or(true) {
+        if self.session.application_is_working() {
             return Ok(Closed::LeftForRecovery(Box::new(Lingering {
                 session: self.session,
                 watch: self.watch,

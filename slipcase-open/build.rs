@@ -1,7 +1,7 @@
 //! Embed the Windows application manifest, and do nothing else ever.
 //!
 //! This is the crate's only build script, and it exists for one line of XML:
-//! the DPI declaration in `packaging/windows/slipcase-open.manifest`, which the
+//! the DPI declaration in `packaging/windows/slipcase.manifest`, which the
 //! certification kit asked for on 2026-09-06 and which this product needs for
 //! its own sake — a message box and a tray icon are the whole of what a person
 //! sees here, and an unaware process has both bitmap-stretched.
@@ -30,7 +30,7 @@ fn main() {
         .join("..")
         .join("packaging")
         .join("windows")
-        .join("slipcase-open.manifest");
+        .join("slipcase.manifest");
 
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={}", manifest.display());

@@ -171,12 +171,9 @@ fn packing_a_download_does_not_launder_it() {
 
     // And what the operating system would be handed.
     let out = tempfile::tempdir().expect("a temporary directory");
-    let extracted =
-        match slipcase_desktop::extract(&into, out.path(), &slipcase_desktop::Watch::new()) {
-            Ok(slipcase_desktop::Extracted::Done(path)) => path,
-            Ok(slipcase_desktop::Extracted::Cancelled) => panic!("an unwatched copy was cancelled"),
-            Err(e) => panic!("extraction failed: {e}"),
-        };
+    let extracted = out.path().join("report.pdf");
+    slipcase_desktop::extract_at(&into, &extracted, &slipcase_desktop::Watch::new())
+        .expect("extracts");
     assert!(
         slpc::provenance::arrived_from_elsewhere(&extracted),
         "the content file came back out of the container unmarked"

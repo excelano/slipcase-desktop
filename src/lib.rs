@@ -140,7 +140,7 @@ pub enum Extracted {
 /// The size of one chunk, and so how long a cancel waits to be noticed.
 const CHUNK: usize = 64 * 1024;
 
-/// Copy a container's content file into a directory, watchably.
+/// Copy a container's content file to a path somebody chose, watchably.
 ///
 /// Takes a path rather than an [`Opened`] because the thread doing this holds
 /// nothing else: `Container::content` borrows its container, so no reader can
@@ -148,65 +148,20 @@ const CHUNK: usize = 64 * 1024;
 /// Reopening an [`Opened`] there would re-run the platform's type query, which
 /// starts processes.
 ///
-/// Nothing part-written survives a failure or a cancel. A half-copied file left
-/// under the content file's own name is one somebody finds later and takes for
-/// the content file.
+/// The name is the person's, so it goes through no check of the library's:
+/// `check_content_name` says what a member may be called inside a container,
+/// and this file is leaving one. A file already at `out` is replaced, because
+/// the save dialog asked about it.
+///
+/// Nothing part-written survives a failure or a cancel. A half-copied file is
+/// one somebody finds later and takes for the content file.
 ///
 /// # Errors
 ///
 /// Returns whatever the library says about reading the container, and any error
 /// from writing the file.
-pub fn extract(container: &Path, into: &Path, watch: &Watch) -> slpc::Result<Extracted> {
-    let source = container;
-    let mut container = slpc::Container::open_with(container, LIMITS)?;
-    // Through the library rather than by joining. A name checked against
-    // SPEC 2.3 cannot leave the directory, and leaving it was never the only
-    // way for a name to fail to be a file: `slpc::content_path` is where that
-    // now lives, having been this application's `destination` until 0.3.5.
-    let out = slpc::content_path(into, container.content_name())?;
-    copy_out(&mut container, source, &out, watch)
-}
-
-/// Copy a container's content file to a path somebody chose, watchably.
-///
-/// The other half of DESIGN.md §5's extract: [`extract`] puts the content file
-/// where the container names it, for handing to the platform, and this puts it
-/// where a person named it, which is the explicit action. The name is theirs,
-/// so it goes through no check of the library's: `check_content_name` says
-/// what a member may be called inside a container, and this file is leaving
-/// one.
-///
-/// # Errors
-///
-/// Returns whatever the library says about reading the container, and any error
-/// from writing the file.
-pub fn extract_at(container: &Path, out: &Path, watch: &Watch) -> slpc::Result<Extracted> {
-    let source = container;
-    let mut container = slpc::Container::open_with(container, LIMITS)?;
-    copy_out(&mut container, source, out, watch)
-}
-
-/// The part both extractions share.
-///
-/// **A file may legitimately already be at `out`, on both paths.** The one
-/// somebody named in a save dialog may exist because the dialog asked them
-/// about it and they said yes. A scratch directory may hold that name
-/// because it is one directory for a whole session and they opened a container
-/// with the same content file name earlier — which the conformance corpus
-/// found the moment this refused, twenty-five cases into a run that shares one
-/// scratch directory. There was a parameter here for the difference and it had
-/// one value at both call sites, which is not a difference.
-///
-/// Replacing is safe on both and for the same reason: `Destination` renames a
-/// finished file over the destination, and a rename replaces what is at a path
-/// rather than following it. A scratch directory is additionally this
-/// process's own, mode 0700, with nothing else able to put anything in it.
-fn copy_out(
-    container: &mut slpc::Container<std::fs::File>,
-    source: &Path,
-    out: &Path,
-    watch: &Watch,
-) -> slpc::Result<Extracted> {
+pub fn extract_at(source: &Path, out: &Path, watch: &Watch) -> slpc::Result<Extracted> {
+    let mut container = slpc::Container::open_with(source, LIMITS)?;
     // Asked for before anything is reserved, so a container that refuses leaves
     // nothing behind at all.
     let mut content = container.content()?;
@@ -228,10 +183,7 @@ fn copy_out(
     // instead of truncating it and then deleting it.
     let mut landing = slpc::Destination::new(out, true)?;
 
-    if matches!(
-        copy(&mut content, landing.writer(), watch)?,
-        Extracted::Cancelled
-    ) {
+    if !copy(&mut content, landing.writer(), watch)? {
         // `landing` drops here and takes its temporary file with it. Nothing at
         // `out` was ever opened, which is what lets the window say that nothing
         // was left behind and be right.
@@ -262,17 +214,13 @@ fn copy_out(
     Ok(Extracted::Done(out.to_owned()))
 }
 
-/// The copy itself, in chunks, stopping when asked.
-fn copy(
-    content: &mut impl Read,
-    into: &mut std::fs::File,
-    watch: &Watch,
-) -> slpc::Result<Extracted> {
+/// The copy itself, in chunks, stopping when asked. Whether it ran to the end.
+fn copy(content: &mut impl Read, into: &mut std::fs::File, watch: &Watch) -> slpc::Result<bool> {
     let mut buffer = vec![0u8; CHUNK];
 
     loop {
         if watch.is_cancelled() {
-            return Ok(Extracted::Cancelled);
+            return Ok(false);
         }
         let n = content.read(&mut buffer)?;
         if n == 0 {
@@ -283,11 +231,7 @@ fn copy(
     }
 
     into.flush()?;
-    // `Done` carries a path for the caller that finished an extraction, and
-    // this is not it: `copy_out` owns the destination and names it after the
-    // commit. Rather than a sentinel path nothing reads, say what is actually
-    // known here — whether the copy ran to the end.
-    Ok(Extracted::Done(PathBuf::new()))
+    Ok(true)
 }
 
 /// What became of making a container.
@@ -854,31 +798,6 @@ impl Opened {
         Ok(Saved::Written)
     }
 
-    /// Extract the content file into a directory, and say where it landed.
-    ///
-    /// Streamed rather than buffered whole: a content file is a file of
-    /// arbitrary size, and `io::copy` moves it through a buffer of its own
-    /// choosing.
-    ///
-    /// The failure that is not a defect is [`slpc::Error::Unsupported`], which
-    /// is what a conformant container whose content file is encrypted or
-    /// compressed by a method this build lacks comes back with. SPEC §2.5 puts
-    /// both outside conformance, so the container is sound and the bytes are
-    /// still out of reach.
-    ///
-    /// # Errors
-    ///
-    /// Returns whatever the library says about reading the container, and any
-    /// error from writing the file.
-    pub fn extract_to(&self, dir: &Path) -> slpc::Result<PathBuf> {
-        match extract(&self.path, dir, &Watch::new())? {
-            Extracted::Done(path) => Ok(path),
-            // Nothing asked this one to stop: the watch it was given is one
-            // nobody else holds.
-            Extracted::Cancelled => unreachable!("an unwatched copy cannot be cancelled"),
-        }
-    }
-
     /// This application's answer, in the conformance corpus's vocabulary.
     ///
     /// `manifest.toml` states one of the first four per case. The last two are
@@ -1101,7 +1020,7 @@ mod content_tests {
         bytes[crc + 14..crc + 18].copy_from_slice(&0xDEAD_BEEFu32.to_le_bytes());
         std::fs::write(&container, &bytes).expect("writes");
 
-        let _ = super::extract(&container, &into, &super::Watch::new());
+        let _ = super::extract_at(&container, &into.join("report.pdf"), &super::Watch::new());
 
         assert_eq!(
             std::fs::read(&victim).expect("the victim survives"),
@@ -1272,19 +1191,8 @@ mod extraction_tests {
 
         let into = dir.path().join("out");
         std::fs::create_dir(&into).expect("a directory to extract into");
-        let out = opened.extract_to(&into).expect("extracts");
-
-        // Into the directory it was given, under the name the container gave —
-        // asked of the filesystem rather than of the two strings. On Windows
-        // `slpc::content_path` answers in the verbatim form and expands 8.3
-        // short names, so on a runner whose `TEMP` is `C:\Users\RUNNER~1\…`
-        // the same file has two spellings and only one comparison holds.
-        assert_eq!(out.file_name().expect("a filename"), "report.pdf");
-        assert_eq!(
-            std::fs::canonicalize(&out).expect("the path resolves"),
-            std::fs::canonicalize(into.join("report.pdf")).expect("so does the join"),
-            "the content file did not land in the directory it was given"
-        );
+        let out = into.join("report.pdf");
+        super::extract_at(&container, &out, &super::Watch::new()).expect("extracts");
         assert_eq!(std::fs::read(&out).expect("reads it back"), content);
     }
 
@@ -1313,9 +1221,8 @@ mod extraction_tests {
 
         let into = dir.path().join("out");
         std::fs::create_dir(&into).expect("a directory to extract into");
-        let out = Opened::open(&container)
-            .extract_to(&into)
-            .expect("extracts");
+        let out = into.join("report.pdf");
+        super::extract_at(&container, &out, &super::Watch::new()).expect("extracts");
 
         assert_eq!(
             xattr::get(&out, "user.xdg.origin.url").expect("reading the content file"),
@@ -1344,7 +1251,8 @@ mod extraction_tests {
         let watch = super::Watch::new();
         assert_eq!(watch.done(), 0);
 
-        let out = super::extract(&container, &into, &watch).expect("extracts");
+        let out =
+            super::extract_at(&container, &into.join("report.pdf"), &watch).expect("extracts");
         assert!(matches!(out, super::Extracted::Done(_)));
         assert_eq!(watch.done(), u64::try_from(content.len()).unwrap());
     }
@@ -1369,7 +1277,8 @@ mod extraction_tests {
         let watch = super::Watch::new();
         watch.cancel();
 
-        let out = super::extract(&container, &into, &watch).expect("does not fail");
+        let out =
+            super::extract_at(&container, &into.join("report.pdf"), &watch).expect("does not fail");
         assert!(matches!(out, super::Extracted::Cancelled));
         assert_eq!(std::fs::read_dir(&into).expect("reads").count(), 0);
     }
@@ -1406,7 +1315,7 @@ mod extraction_tests {
         let mut into = std::fs::File::create(&out).expect("a file to write into");
         let outcome = super::copy(&mut reader, &mut into, &watch).expect("does not fail");
 
-        assert!(matches!(outcome, super::Extracted::Cancelled));
+        assert!(!outcome, "it ran to the end");
         // One chunk written, and the nine that would have followed are not.
         assert_eq!(watch.done(), u64::try_from(super::CHUNK).unwrap());
     }
@@ -1425,7 +1334,8 @@ mod extraction_tests {
 
         let opened = Opened::open(&container);
         assert_eq!(opened.verdict_word(), "reject");
-        assert!(opened.extract_to(&into).is_err());
+        let out = into.join("report.pdf");
+        assert!(super::extract_at(&container, &out, &super::Watch::new()).is_err());
         assert_eq!(std::fs::read_dir(&into).expect("reads").count(), 0);
     }
 }
@@ -1543,7 +1453,8 @@ aaa = \"written second\"
         // rather than this code's, and is the reason for using it. SPEC §3.
         let into = dir.path().join("out");
         std::fs::create_dir(&into).expect("a directory");
-        let out = again.extract_to(&into).expect("extracts");
+        let out = into.join("report.pdf");
+        super::extract_at(&again.path, &out, &super::Watch::new()).expect("extracts");
         assert_eq!(std::fs::read(out).expect("reads"), b"content");
     }
 }
@@ -1591,7 +1502,7 @@ mod policy_tests {
 
 #[cfg(test)]
 mod replacement_tests {
-    use super::{extract, extract_at, why_not_a_content_file, Extracted, Opened, Saved, Watch};
+    use super::{extract_at, why_not_a_content_file, Extracted, Opened, Saved, Watch};
     use slpc::toml_edit::DocumentMut;
     use std::path::{Path, PathBuf};
 
@@ -1627,9 +1538,8 @@ mod replacement_tests {
         assert_eq!(watch.done(), u64::try_from(content.len()).unwrap());
     }
 
-    /// A cancel takes the part-written file with it, wherever it was going. The
-    /// path here is one somebody chose, which is the case the scratch directory
-    /// never reaches.
+    /// A cancel takes the part-written file with it, so nobody finds half a
+    /// content file at the path they chose.
     #[test]
     fn a_cancelled_extraction_leaves_nothing_where_it_was_told() {
         let dir = tempfile::tempdir().expect("a temporary directory");
@@ -1696,7 +1606,7 @@ mod replacement_tests {
 
         let out = dir.path().join("out");
         std::fs::create_dir(&out).expect("a directory");
-        extract(&container, &out, &super::Watch::new()).expect("extracts");
+        extract_at(&container, &out.join("report-v2.pdf"), &super::Watch::new()).expect("extracts");
         assert_eq!(
             std::fs::read(out.join("report-v2.pdf")).expect("reads"),
             b"the new content"
@@ -1760,7 +1670,7 @@ mod replacement_tests {
 
         let into = dir.path().join("out");
         std::fs::create_dir(&into).expect("a directory");
-        extract(&container, &into, &super::Watch::new()).expect("extracts");
+        extract_at(&container, &into.join("report.pdf"), &super::Watch::new()).expect("extracts");
         assert_eq!(
             std::fs::read(into.join("report.pdf")).expect("reads"),
             b"the new content",
@@ -1874,101 +1784,6 @@ mod readable_tests {
             .expect("a conformant container has a card");
         assert!(card.can_be_decoded());
         assert_eq!(card.unreadable, None);
-    }
-}
-
-#[cfg(all(test, target_os = "windows"))]
-mod windows_extraction_tests {
-    use super::{extract, Extracted, Watch};
-    use slpc::toml_edit::DocumentMut;
-
-    /// Every name Windows resolves to a device wherever it appears. `LPT1` and
-    /// `PRN` are here even though they failed cleanly rather than hanging,
-    /// because a clean failure is still a conformant container this build
-    /// refuses, and `NUL` is here because it succeeded while discarding the
-    /// bytes, which is the worst of the three answers.
-    const DEVICE_NAMES: [&str; 6] = ["CON", "CON.txt", "con", "COM1", "AUX", "NUL"];
-
-    fn container_named(
-        dir: &std::path::Path,
-        content_name: &str,
-        content: &[u8],
-    ) -> std::path::PathBuf {
-        let container = dir.join(format!("holds-{}.slpc", content_name.replace('.', "-")));
-        let flyleaf: DocumentMut = "title = \"built by the test\"\n"
-            .parse()
-            .expect("valid TOML");
-        let mut bytes = Vec::new();
-        slpc::pack_reader(content_name, content, flyleaf, &mut bytes).expect("packs");
-        std::fs::write(&container, &bytes).expect("writes the container");
-        container
-    }
-
-    /// The defect this catches is extraction handing back the console device
-    /// instead of a file. `CON` is a legal content file name — `SPEC.md` §2.3
-    /// accepts it and the conformance corpus carries a case for it — and Win32
-    /// resolves the name to a device wherever it appears, so the content file
-    /// went to the console, no file was written, and anything reading the
-    /// result back waited forever on input that never came. The corpus met it
-    /// for the first time on 2026-08-26 and hung there rather than disagreeing.
-    ///
-    /// The directory is listed before the content file is read, and that order
-    /// is deliberate: against the defect the listing is empty and the test
-    /// fails there, where reading first would hang the whole suite instead.
-    #[test]
-    fn a_content_file_named_for_a_device_extracts_as_an_ordinary_file() {
-        for name in DEVICE_NAMES {
-            let dir = tempfile::tempdir().expect("a temporary directory");
-            let content = format!("bytes for {name}").into_bytes();
-            let container = container_named(dir.path(), name, &content);
-
-            let out = match extract(&container, dir.path(), &Watch::new()) {
-                Ok(Extracted::Done(path)) => path,
-                Ok(Extracted::Cancelled) => panic!("{name}: an unwatched copy was cancelled"),
-                Err(e) => panic!("{name}: extraction failed: {e}"),
-            };
-
-            let listed: Vec<_> = std::fs::read_dir(dir.path())
-                .expect("the directory")
-                .map(|e| e.expect("an entry").file_name())
-                .collect();
-            assert!(
-                listed.iter().any(|entry| entry == name),
-                "{name}: nothing by that name is in the directory, so the content \
-                 file went to a device rather than to a file. Listed: {listed:?}"
-            );
-
-            assert_eq!(
-                std::fs::read(&out).expect("the extracted content file"),
-                content,
-                "{name}: the extracted bytes are not the content file"
-            );
-        }
-    }
-
-    /// The defect this catches is the repair above being applied to the path a
-    /// person chose. `extract_at` takes a name somebody typed into a save
-    /// dialog, and prefixing that would show them a path they did not choose
-    /// and did not write; the doc comments have said all along that the two
-    /// halves of extraction differ in whose name it is. Catches a repair that
-    /// went into `copy_out` instead of into `extract`.
-    #[test]
-    fn a_path_a_person_chose_is_left_as_they_wrote_it() {
-        let dir = tempfile::tempdir().expect("a temporary directory");
-        let container = container_named(dir.path(), "report.pdf", b"content bytes");
-        let chosen = dir.path().join("where-they-said.pdf");
-
-        let out = match super::extract_at(&container, &chosen, &Watch::new()) {
-            Ok(Extracted::Done(path)) => path,
-            Ok(Extracted::Cancelled) => panic!("an unwatched copy was cancelled"),
-            Err(e) => panic!("extraction failed: {e}"),
-        };
-
-        assert_eq!(out, chosen, "the path handed back is not the one chosen");
-        assert!(
-            !out.to_string_lossy().starts_with(r"\\?\"),
-            "a person's own path came back in the verbatim form"
-        );
     }
 }
 

@@ -105,14 +105,8 @@ impl<T> Table<T> {
     /// invocation naming a path that does not exist has a different problem,
     /// and it is not this function's to report.
     pub fn find_mut(&mut self, container: &Path) -> Option<&mut T> {
-        let identity = identity::of(container).ok();
-        let path = std::fs::canonicalize(container).ok();
-        self.entries
-            .iter_mut()
-            .find(|e| {
-                identity.as_ref() == Some(&e.identity) || path.as_deref() == Some(e.path.as_path())
-            })
-            .map(|e| &mut e.held)
+        let at = self.position(container)?;
+        Some(&mut self.entries[at].held)
     }
 
     /// Re-read the identity of a session's container.
@@ -138,12 +132,16 @@ impl<T> Table<T> {
 
     /// Drop a session and hand it back.
     pub fn remove(&mut self, container: &Path) -> Option<T> {
+        let at = self.position(container)?;
+        Some(self.entries.remove(at).held)
+    }
+
+    fn position(&self, container: &Path) -> Option<usize> {
         let identity = identity::of(container).ok();
         let path = std::fs::canonicalize(container).ok();
-        let at = self.entries.iter().position(|e| {
+        self.entries.iter().position(|e| {
             identity.as_ref() == Some(&e.identity) || path.as_deref() == Some(e.path.as_path())
-        })?;
-        Some(self.entries.remove(at).held)
+        })
     }
 
     /// Take everything, for the shutdown that closes each in turn.

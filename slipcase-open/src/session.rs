@@ -23,7 +23,6 @@
 //! application's doing, and that inference is only sound if the tool put
 //! exactly one file there.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -126,6 +125,29 @@ impl Session {
     #[must_use]
     pub fn content_path(&self) -> PathBuf {
         self.content_dir().join(&self.record.content_name)
+    }
+
+    /// The name `sessions` prints and `close` takes back.
+    #[must_use]
+    pub fn id(&self) -> String {
+        self.dir
+            .file_name()
+            .map_or_else(|| "?".to_string(), |n| n.to_string_lossy().into_owned())
+    }
+
+    /// The content file's name, safe to show.
+    #[must_use]
+    pub fn display_name(&self) -> String {
+        slpc::display_name(&self.record.content_name).into_owned()
+    }
+
+    /// Whether the application has anything of its own in the content directory
+    /// (DESIGN §6.1). A directory that cannot be read is taken as a yes, since
+    /// what a no allows is removing it.
+    #[must_use]
+    pub fn application_is_working(&self) -> bool {
+        crate::watch::siblings_present(&self.content_dir(), &self.record.content_name)
+            .unwrap_or(true)
     }
 
     /// Count a write-back, and write that down before returning.
@@ -515,16 +537,14 @@ fn read_record(dir: &Path) -> io::Result<Record> {
         .parse()
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{RECORD}: {e}")))?;
 
-    let mut want = BTreeMap::new();
-    for key in ["container", "content_name"] {
-        let v = doc.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
+    let string = |key: &str| {
+        doc.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("{RECORD}: no string `{key}`"),
             )
-        })?;
-        want.insert(key, v.to_string());
-    }
+        })
+    };
     let number = |key: &str| -> u64 {
         doc.get(key)
             .and_then(toml_edit::Item::as_integer)
@@ -533,8 +553,8 @@ fn read_record(dir: &Path) -> io::Result<Record> {
     };
 
     Ok(Record {
-        container: PathBuf::from(&want["container"]),
-        content_name: want["content_name"].clone(),
+        container: PathBuf::from(string("container")?),
+        content_name: string("content_name")?.to_string(),
         started: number("started"),
         write_backs: number("write_backs"),
         // Absent where an older build wrote this, which recovery reads as not

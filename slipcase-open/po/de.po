@@ -6,8 +6,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
-"Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-open/issues\n"
-"POT-Creation-Date: 2026-12-28 14:41-0600\n"
+"Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
+"POT-Creation-Date: 2026-12-28 15:07-0600\n"
 "PO-Revision-Date: 2026-09-09 13:31-0500\n"
 "Last-Translator: David M. Anderson <david.anderson@excelano.com>\n"
 "Language-Team: German\n"
@@ -27,23 +27,23 @@ msgstr ""
 msgid "No sessions."
 msgstr "Keine Sitzungen."
 
-#: src/main.rs:519
+#: src/main.rs:514
 msgid "from {container}"
 msgstr "aus {container}"
 
-#: src/main.rs:534
-msgid "goes back when its container is next opened, or:"
-msgstr "geht zurück, wenn sein Container das nächste Mal geöffnet wird, oder:"
+#: src/main.rs:529
+msgid "goes back the next time a container is opened, or:"
+msgstr "geht zurück, wenn das nächste Mal ein Container geöffnet wird, oder:"
 
-#: src/main.rs:573
+#: src/main.rs:568
 msgid "Discarded."
 msgstr "Verworfen."
 
-#: src/main.rs:581
+#: src/main.rs:576
 msgid "Pass --write-back or --discard to act on it."
 msgstr "--write-back oder --discard übergeben, um zu handeln."
 
-#: src/main.rs:588
+#: src/main.rs:583
 msgid "Written back to {container}."
 msgstr "Zurückgeschrieben nach {container}."
 
@@ -94,7 +94,7 @@ msgstr "kann nicht gelesen werden: {reason}"
 msgid "{name} was recovered and written back."
 msgstr "{name} wurde wiederhergestellt und zurückgeschrieben."
 
-#: src/resident.rs:205 src/resident.rs:762
+#: src/resident.rs:205 src/resident.rs:683
 msgid "Into {container}."
 msgstr "In {container}."
 
@@ -102,119 +102,119 @@ msgstr "In {container}."
 msgid "It had been edited after the session holding it stopped."
 msgstr "Es wurde bearbeitet, nachdem die Sitzung, die es hielt, beendet war."
 
-#: src/resident.rs:228 src/resident.rs:682 src/resident.rs:863
-msgid "{name} could not be written back."
-msgstr "{name} konnte nicht zurückgeschrieben werden."
-
-#: src/resident.rs:320
+#: src/resident.rs:307
 msgid "{name} is already open; brought forward."
 msgstr "{name} ist bereits geöffnet; nach vorn geholt."
 
-#: src/resident.rs:331
+#: src/resident.rs:315
 msgid "could not bring it forward: {reason}"
 msgstr "konnte es nicht nach vorn holen: {reason}"
 
-#: src/resident.rs:370
+#: src/resident.rs:354
 msgid "{name} was not opened."
 msgstr "{name} wurde nicht geöffnet."
 
-#: src/resident.rs:375
+#: src/resident.rs:359
 msgid "That is the shape of a phishing attachment."
 msgstr "Das ist die Form eines Phishing-Anhangs."
 
-#: src/resident.rs:376
+#: src/resident.rs:360
 msgid "Nothing was extracted and nothing was run."
 msgstr "Es wurde nichts entpackt und nichts ausgeführt."
 
-#: src/resident.rs:405
+#: src/resident.rs:389
 msgid "{name} is open."
 msgstr "{name} ist geöffnet."
 
-#: src/resident.rs:406
+#: src/resident.rs:390
 msgid "Session {id}"
 msgstr "Sitzung {id}"
 
-#: src/resident.rs:408
+#: src/resident.rs:392
 msgid "It came from somewhere else, and the copy says so."
 msgstr "Es kam von anderswo, und die Kopie sagt das auch."
 
-#: src/resident.rs:466
+#: src/resident.rs:444
 msgid "{name} was left behind."
 msgstr "{name} wurde zurückgelassen."
 
-#: src/resident.rs:474 src/resident.rs:760
+#: src/resident.rs:452 src/resident.rs:681
 msgid "It is {state}."
 msgstr "Es ist {state}."
 
-#: src/resident.rs:476
+#: src/resident.rs:454
 msgid "From {container}."
 msgstr "Aus {container}."
 
-#: src/resident.rs:479
+#: src/resident.rs:457
 msgid "It will open once you have decided."
 msgstr "Es wird geöffnet, sobald Sie entschieden haben."
 
-#: src/resident.rs:655
+#: src/resident.rs:583
 msgid "{name} written back."
 msgstr "{name} zurückgeschrieben."
 
-#: src/resident.rs:658
+#: src/resident.rs:586
 msgid "Saves from here on are written back quietly."
 msgstr "Weitere Speicherungen werden von nun an still zurückgeschrieben."
 
-#: src/resident.rs:756
+#: src/resident.rs:677
 msgid "{name} was saved after you closed the session."
 msgstr "{name} wurde gespeichert, nachdem Sie die Sitzung geschlossen hatten."
 
-#: src/resident.rs:795
+#: src/resident.rs:716
 msgid "{name} has already been dealt with."
 msgstr "{name} wurde bereits erledigt."
 
-#: src/resident.rs:812
+#: src/resident.rs:733
 msgid "{name} is still waiting."
 msgstr "{name} wartet noch."
 
-#: src/resident.rs:819
+#: src/resident.rs:737
 msgid "The content file is in {folder}"
 msgstr "Die Inhaltsdatei liegt in {folder}"
 
-#: src/resident.rs:826
+#: src/resident.rs:744
 msgid "{folder} could not be shown: {reason}"
 msgstr "{folder} konnte nicht gezeigt werden: {reason}"
 
-#: src/resident.rs:845
+#: src/resident.rs:763
 msgid "{name} written back to {container}."
 msgstr "{name} zurückgeschrieben nach {container}."
 
-#: src/resident.rs:876
+#: src/resident.rs:788
 msgid "{name} discarded."
 msgstr "{name} verworfen."
 
-#: src/resident.rs:887
+#: src/resident.rs:799
 msgid "{name} did not open: {reason}"
 msgstr "{name} wurde nicht geöffnet: {reason}"
 
-#: src/resident.rs:913
+#: src/resident.rs:825
 msgid "{name} is still undecided."
 msgstr "{name} ist noch unentschieden."
 
-#: src/resident.rs:942
+#: src/resident.rs:851
 msgid "a session did not close: {reason}"
 msgstr "eine Sitzung wurde nicht geschlossen: {reason}"
 
-#: src/resident.rs:955
+#: src/resident.rs:864
 msgid "{name} was closed while its application was still working."
 msgstr "{name} wurde geschlossen, während seine Anwendung noch arbeitete."
 
-#: src/resident.rs:958
+#: src/resident.rs:867
 msgid "It is left for recovery: run `slipcase-open sessions`."
 msgstr ""
 "Es bleibt zur Wiederherstellung liegen: `slipcase-open sessions` ausführen."
 
-#: src/resident.rs:997
+#: src/resident.rs:907
+msgid "{name} could not be written back."
+msgstr "{name} konnte nicht zurückgeschrieben werden."
+
+#: src/resident.rs:934
 msgid "Not opened."
 msgstr "Nicht geöffnet."
 
-#: src/resident.rs:1117
+#: src/resident.rs:1059
 msgid "The window could not be started."
 msgstr "Das Fenster konnte nicht gestartet werden."

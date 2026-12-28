@@ -507,12 +507,7 @@ fn sessions(root: &Path, door: &Path) -> Fallible {
     }
     for s in &found {
         let state = recover::state(s);
-        println!(
-            "{}  {}  {}",
-            id_of(s),
-            slpc::display_name(&s.record().content_name),
-            state
-        );
+        println!("{}  {}  {}", s.id(), s.display_name(), state);
         println!(
             "    {}",
             fill(
@@ -521,8 +516,8 @@ fn sessions(root: &Path, door: &Path) -> Fallible {
             )
         );
         // Anything that is not quiet, which is a wider set than the ones
-        // needing a decision. DESIGN §6.3 writes an edit back when
-        // its container is next opened, and this is DESIGN §9's floor: what it
+        // needing a decision. DESIGN §6.3 writes an edit back when an
+        // instance next starts, and this is DESIGN §9's floor: what it
         // owes somebody reading it is the verb that does the same thing now,
         // whether or not the tool would eventually get there by itself.
         match state.course() {
@@ -531,12 +526,12 @@ fn sessions(root: &Path, door: &Path) -> Fallible {
             // sentence in front of it is not.
             recover::Course::WriteBack => println!(
                 "    {} slipcase-open recover {} --write-back",
-                t("goes back when its container is next opened, or:"),
-                id_of(s)
+                t("goes back the next time a container is opened, or:"),
+                s.id()
             ),
             recover::Course::Ask => println!(
                 "    slipcase-open recover {} --write-back|--discard",
-                id_of(s)
+                s.id()
             ),
         }
     }
@@ -605,18 +600,29 @@ fn report_policy(outside: &Outside<'_>) {
     let Ok(effective) = policy::resolve(outside.policy) else {
         return;
     };
+    for notice in notices(&effective) {
+        outside.report(&notice);
+    }
+}
+
+/// What `open` and `policy` both say about the settings. One wording, because
+/// somebody who saw it on the way into an open and ran `policy` to find out
+/// more should meet the claim they arrived with.
+fn notices(effective: &policy::Effective) -> Vec<Report> {
+    let mut said = Vec::new();
     if effective.managed {
         let mut report = Report::ordinary("Settings on this machine are administered.");
         if effective.configuration_suppressed {
             report = report.and("Your own configuration is not being consulted.");
         }
-        outside.report(&report);
+        said.push(report);
     }
     for entry in &effective.uncomparable_entries {
-        outside.report(&Report::ordinary(format!(
+        said.push(Report::ordinary(format!(
             "Ignored: `{entry}` in a policy list cannot match any content file."
         )));
     }
+    said
 }
 
 /// DESIGN §10's layers, named rather than described.
@@ -691,20 +697,11 @@ fn settings(root: &Path, door: &Path) -> Fallible {
     );
     println!();
 
-    // The same sentences `report_policy` says on the way into an open, because
-    // somebody who saw one there and came here to find out more should meet
-    // the claim they arrived with rather than a paraphrase of it.
-    if effective.managed {
-        println!("Settings on this machine are administered.");
-        if effective.configuration_suppressed {
-            println!("Your own configuration is not being consulted.");
+    for notice in notices(&effective) {
+        println!("{}", notice.summary);
+        for line in &notice.detail {
+            println!("{line}");
         }
-        println!();
-    }
-    for entry in &effective.uncomparable_entries {
-        println!("Ignored: `{entry}` in a policy list cannot match any content file.");
-    }
-    if !effective.uncomparable_entries.is_empty() {
         println!();
     }
 
@@ -913,13 +910,6 @@ fn head(label: &str, first: bool) -> String {
     } else {
         " ".repeat(18)
     }
-}
-
-/// The name `sessions` prints and the other verbs take back.
-fn id_of(s: &session::Session) -> String {
-    s.dir()
-        .file_name()
-        .map_or_else(|| "?".to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]

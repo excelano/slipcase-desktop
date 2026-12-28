@@ -13,7 +13,7 @@ use std::process::{Command, Stdio};
 use slipcase_open::ipc::{self, Request, Response};
 use slipcase_open::policy::{self, Decision};
 use slipcase_open::recover::Held;
-use slipcase_open::{endpoint, recover, resident};
+use slipcase_open::{endpoint, recover};
 
 use crate::i18n::{fill, t};
 
@@ -130,7 +130,7 @@ pub fn close(sessions: &Path, container: &Path) -> Result<(), String> {
 pub fn close_through(door: &Path, sessions: &Path, container: &Path) -> Result<(), String> {
     let on_it = || recover::sessions_on(sessions, container).map_err(|e| e.to_string());
     for held in on_it()? {
-        match ipc::hand_over(door, &Request::Close(resident::id_of(&held))) {
+        match ipc::hand_over(door, &Request::Close(held.id())) {
             Ok(Some(Response::Ok(_)) | None) => {}
             Ok(Some(Response::Err(_))) if recover::state(&held).needs_a_person() => {
                 return Err(t("A question about an earlier edit is waiting for you.").to_owned())

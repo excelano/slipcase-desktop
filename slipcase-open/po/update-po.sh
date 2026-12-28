@@ -69,7 +69,7 @@ xgettext \
     --add-comments=Translators: \
     --sort-by-file \
     --package-name="$domain" \
-    --msgid-bugs-address=https://github.com/excelano/slipcase-open/issues \
+    --msgid-bugs-address=https://github.com/excelano/slipcase-desktop/issues \
     --output="$pot" \
     $sources
 
