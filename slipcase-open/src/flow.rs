@@ -381,6 +381,13 @@ impl Opened {
         }
     }
 
+    /// Whether the content file is not what this session and its container last
+    /// agreed on. A container that moved on its own does not count.
+    fn has_an_edit_not_written_back(&self) -> bool {
+        recover::crc_of(&self.session.content_path())
+            .is_ok_and(|now| self.session.record().agreed != Some(now))
+    }
+
     /// Wait up to `within` for something to happen, then [`pump`](Self::pump).
     ///
     /// # Errors
@@ -405,9 +412,12 @@ impl Opened {
     /// Where the final catch-up write-back failed, in which case nothing is
     /// removed and the session stays recoverable.
     pub fn close(mut self) -> Result<Closed, writeback::Error> {
-        // Anything the watch has not been asked about yet. A save arriving
-        // between the last pump and the close is a save.
         self.pump()?;
+        // The platform reports a save some time after it lands, and the
+        // directory goes below, so what decides here is the bytes.
+        if self.has_an_edit_not_written_back() {
+            self.save_if_changed()?;
+        }
 
         // DESIGN §6.2. The close is honoured either way; what changes is
         // whether the directory goes now or is handed to recovery, so that an
@@ -889,6 +899,41 @@ mod tests {
         assert!(!o.save_if_changed().unwrap());
         assert!(!o.save_if_changed().unwrap());
         assert_eq!(o.session().record().write_backs, 1);
+    }
+
+    /// The defect this catches is a save made just before Close going with the
+    /// session's directory, because the platform had not reported it yet.
+    #[test]
+    fn closing_keeps_an_edit_the_watch_has_not_reported() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let launcher = Recording::default();
+        let mut o = open(&root, &c, &Outside::new(&Default_, &launcher, &Silent)).unwrap();
+        // A watch on somewhere else is one that never reports this edit.
+        let elsewhere = tempfile::tempdir().unwrap();
+        o.watch = crate::watch::Watch::on(elsewhere.path(), "report.pdf").unwrap();
+        fs::write(o.content_path(), b"edited").unwrap();
+
+        assert!(matches!(o.close().unwrap(), Closed::Cleared));
+
+        let mut held = Vec::new();
+        let mut container = slpc::Container::open(&c).unwrap();
+        std::io::Read::read_to_end(&mut container.content().unwrap(), &mut held).unwrap();
+        assert_eq!(held, b"edited");
+    }
+
+    /// The defect this catches is a session that cannot be closed because its
+    /// container was deleted, when nothing in it was edited.
+    #[test]
+    fn an_unedited_session_closes_after_its_container_is_deleted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let launcher = Recording::default();
+        let o = open(&root, &c, &Outside::new(&Default_, &launcher, &Silent)).unwrap();
+        fs::remove_file(&c).unwrap();
+        assert!(matches!(o.close().unwrap(), Closed::Cleared));
     }
 
     #[test]

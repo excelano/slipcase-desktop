@@ -737,7 +737,12 @@ impl App {
             return;
         };
         self.said = Some(match session::close(sessions, &opened.path) {
-            Ok(()) => Said::fine(t("Session closed.")),
+            Ok(()) => {
+                if matches!(self.extraction, Extraction::Opened) {
+                    self.extraction = Extraction::Idle;
+                }
+                Said::fine(t("Session closed."))
+            }
             Err(why) => {
                 Said::wrong(fill(t("Not closed: {reason}"), &[("reason", &why)])).offering_close()
             }
@@ -1860,6 +1865,21 @@ mod tests {
         assert!(!drawn(&mut app).contains("Close session"));
         app.said = Some(Said::wrong("in the way").offering_close());
         assert!(drawn(&mut app).contains("Close session"));
+    }
+
+    /// The defect this catches is a card that goes on saying saves reach the
+    /// container after its session was closed.
+    #[test]
+    fn closing_the_session_takes_back_that_saves_reach_the_container() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let mut app = app(Some(Opened::open(a_container(dir.path()))));
+        app.sessions = Some(dir.path().join("sessions"));
+        app.extraction = Extraction::Opened;
+        assert!(drawn(&mut app).contains("Saves go back"));
+        app.close_session();
+        let text = drawn(&mut app);
+        assert!(text.contains("Session closed."), "{text}");
+        assert!(!text.contains("Saves go back"), "{text}");
     }
 
     fn settings(own: &std::path::Path, machine: &std::path::Path) -> policy::Settings {
