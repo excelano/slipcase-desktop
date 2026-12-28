@@ -28,7 +28,7 @@
 <p><strong>In the Mac App Store version, a content file you press Open on is written to a private temporary folder</strong>, readable only by your own account and removed when the application exits.</p>
 
 <h4>What it writes to your files</h4>
-<p>Every save the watched directory sees is repacked into a new container and swapped over the original in one step, never edited in place, so an interruption cannot leave a half-written container behind. Members of the container the tool does not recognize are preserved. If the container was moved or deleted while the session ran, the tool says so and offers to save the content file elsewhere rather than writing where it used to be.</p>
+<p>Every save the watched directory sees is repacked into a new container and swapped over the original in one step, never edited in place, so an interruption cannot leave a half-written container behind. Members of the container the tool does not recognize are preserved. If the container was moved or deleted while the session ran, the tool says so, writes nothing where it used to be, and keeps your copy for you to write back, discard or find in its folder.</p>
 
 <h4>What leaves your device</h4>
 <p><strong>Nothing.</strong> Slipcase makes no network request. It has no update check, no license check, no analytics service, no crash reporter, and no remote logging. The project imports none of that on purpose, and the dependency list is short enough to read.</p>

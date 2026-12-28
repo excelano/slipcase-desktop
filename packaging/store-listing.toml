@@ -137,7 +137,7 @@ Name und Größe der Inhaltsdatei. Womit Ihr System sie öffnen würde. Das Flyl
 
 WAS SIE TUN KÖNNEN
 
-Öffnen tut, was ein Doppelklick tut. Entpacken schreibt sie, wohin Sie wollen. Ersetzen tauscht sie gegen eine andere Datei. Speichern schreibt das bearbeitete Flyleaf zurück und behält dabei Ihre Kommentare, Ihre Schlüsselreihenfolge und jeden Leerraum, den Sie nicht angefasst haben, samt allem anderen im Container, das Slipcase nicht kennt.
+Öffnen öffnet die Inhaltsdatei in ihrer eigenen Anwendung und schreibt Ihre Änderungen zurück. Entpacken schreibt die Inhaltsdatei, wohin Sie wollen. Ersetzen tauscht sie gegen eine andere Datei. Speichern schreibt das bearbeitete Flyleaf zurück und behält dabei Ihre Kommentare, Ihre Schlüsselreihenfolge und jeden Leerraum, den Sie nicht angefasst haben, samt allem anderen im Container, das Slipcase nicht kennt.
 
 Neu Geschriebenes wird zurückgelesen und geprüft, bevor es etwas ersetzt: ein Speichern, das einen Container ergäbe, den das Format nicht annimmt, ändert nichts auf der Platte. Ein Container, den Sie nicht geändert haben, wird gar nicht erst neu geschrieben.
 
@@ -277,7 +277,7 @@ The content file's name and size. What your operating system says would open it.
 
 WHAT YOU CAN DO
 
-Open does what a double-click does. Extract writes it somewhere you choose. Replace swaps it for a different file. Save writes an edited flyleaf document back, keeping your comments, your key order, and any whitespace you did not touch, along with anything else in the container that Slipcase does not recognize.
+Open opens the document in its own application and writes your edits back. Extract writes it somewhere you choose. Replace swaps it for a different file. Save writes an edited flyleaf document back, keeping your comments, your key order, and any whitespace you did not touch, along with anything else in the container that Slipcase does not recognize.
 
 A rewrite is read back and checked before it replaces anything, so a save that would produce a container the format does not accept changes nothing on disk. A container you did not change is not rewritten at all.
 
