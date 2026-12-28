@@ -1,3 +1,20 @@
+slipcase-desktop (0.4.0) unstable; urgency=medium
+
+  * Double-clicking a container opens the document inside it, and saving the
+    document writes the edit back into the container. A default application
+    already chosen for containers is kept.
+  * The flyleaf window is Slipcase in the application menu and in Open With. A
+    checkbox in it makes a double-click show the flyleaf instead.
+  * Slipcase Open is part of this package. The slipcase-open package is empty
+    and can be removed.
+  * Open in the window writes edits back too, and follows the list of allowed
+    file types. Extract works for every type.
+  * An edit left behind when a program or the computer stopped is written back
+    the next time Slipcase starts.
+  * An administrator sets the allowed file types in /etc/slipcase/open.toml.
+
+ -- David M. Anderson <david.anderson@excelano.com>  Mon, 28 Dec 2026 15:42:48 -0600
+
 slipcase-desktop (0.3.2) unstable; urgency=medium
 
   * New upstream release.
