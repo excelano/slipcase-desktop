@@ -1,15 +1,8 @@
 # slipcase-open
 
-Double-click a `.slpc`, and the content file opens in whatever application
-normally handles it. Edit it there, save, and the edit is written back into
-the container. A `.slpc` is a Slipcase container: a ZIP archive holding a
-content file together with a TOML document describing it, specified at
-<https://slipcaseformat.org>.
-
-No flyleaf window, no preview, no container browsing. Those are what
-[`slipcase-desktop`](https://github.com/excelano/slipcase-desktop) is for, and
-the two products claim the same file association deliberately: whichever was
-installed last wins, and the other stays one click away in the Open With menu.
+The part of [Slipcase](../README.md) that opens a container's document in
+whatever application normally handles it and writes edits back into the
+container. A double-click starts it. It is also a command line.
 
 ## What it does
 
@@ -33,7 +26,9 @@ somebody meant to keep.
 
 ## Using it
 
-    slipcase-open open report.slpc      # start a session and hold it
+    slipcase-open report.slpc           # what a double-click does
+    slipcase-open open report.slpc      # open the document, whatever the setting
+    slipcase-open view report.slpc      # show the flyleaf in the window
     slipcase-open sessions              # what is open, and what was left behind
     slipcase-open close 6a94-0          # final repack, then clean up
     slipcase-open recover 6a94-0 --write-back
@@ -67,7 +62,7 @@ under `HKLM` and then `HKCU`, over the user's own
 `HKCU\SOFTWARE\Excelano\Slipcase\Open`. The `Policies` subtree is the one
 Windows keeps standard users out of and Group Policy clears when a policy is
 withdrawn, which is what makes it the administrator's rather than anybody's.
-`packaging/windows/policy/` has an ADMX and ADML pair that puts every setting in
+`../packaging/windows/policy/` has an ADMX and ADML pair that puts every setting in
 the Group Policy editor by name; it is a separate administrator download,
 because a package runs no code at install and so cannot place files in
 `PolicyDefinitions`.
@@ -78,6 +73,11 @@ The setting names and their spellings are the same on all three platforms.
 they add up to, and where the sessions are kept. Every one of those paths comes
 out of the environment, so where a file lives and where it lives by default are
 two questions and only the running program answers the first.
+
+**What a double-click opens** is `double_click`: `"content"`, the default, or
+`"flyleaf"`. The window has it as a checkbox, which writes the user's own file
+or key. Where a policy sets it, or where users may not extend the settings, the
+checkbox is locked.
 
 The same file sets how much the tool says. `notify = "important"` is the
 default and keeps warnings, failures, questions, and the answer to anything you
@@ -92,43 +92,10 @@ convenient path, and not a security boundary. A container is a plain ZIP and any
 user can extract the content file with standard tools. The boundary is application
 control: AppLocker, WDAC, and their equivalents.
 
-## Installing
+## Installing and building
 
-**Linux**, from the Excelano apt repository, or by hand. `slipcase-common`
-declares the media type and ships the icon a container is drawn with; it is a
-hard dependency, because without the type declared nothing associates a `.slpc`
-with this tool.
-
-    ../slipcase-common/install.sh
-    cargo build --release
-    ./packaging/linux/install.sh                    # into ~/.local
-    ./packaging/linux/install.sh --prefix /usr/local --policy /etc
-
-**Windows**, as an MSIX package. `packaging/windows/README.md` has the build and
-the decisions behind it; the association, the *Open content file* verb on a
-container's context menu, and the command line all come from the package. There
-is no window: an icon by the clock takes its color from whether your work is
-where it should be, and its menu names the file.
-
-**macOS**, as a notarized application bundle in
-`slipcase-open-VERSION-macos.zip`, attached to each
-[GitHub release](https://github.com/excelano/slipcase-open/releases/latest).
-Unzip it and move `Slipcase Open.app` into `/Applications`, which registers the
-association. The command line is `Contents/MacOS/slipcase-open` inside the
-bundle; link it onto `PATH` to use it from a shell. Not the Mac App Store, and
-`packaging/macos/README.md` says why: the sandbox would cost this tool its
-write-back path, its recovery, and its command line. There is no menu bar item
-and no notification on this platform.
-
-## Building
-
-    cargo build
-    ./check.sh
-
-The suite runs five times, because it watches real directories through the
-platform's notifier and event timing moves with load. A watcher test that passed
-on its first run has not been tested.
+With the window, from the repository root: see [the README there](../README.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).

@@ -50,13 +50,13 @@ The application declares the Slipcase container type and claims it at rank Owner
 Slipcase implements no cryptography and makes no network request. It reads containers whose members may be encrypted and refuses those, which is a different claim from encrypting anything itself. The full privacy statement is at https://excelano.com/legal/#slipcase and the complete source is at https://github.com/excelano/slipcase-desktop.
 """
 microsoft-review-notes = """
-Slipcase Desktop reads and writes Slipcase containers. No account, no sign-in, no test credentials, and no network connection of any kind are needed to test it.
+Slipcase opens the document inside a Slipcase container and writes edits back, and shows and edits the flyleaf that describes it. No account, no sign-in, no test credentials, and no network connection of any kind are needed to test it.
 
-A container to open is at https://excelano.com/slipcase/quarterly-report.pdf.slpc — a one-page PDF inside a container with a flyleaf rich enough to show every renderer the editor has. Download it, then double-click it, or right-click it and choose Slipcase Desktop under Open With. The subject is invented: no real person, organisation, matter or date appears in it.
+A container to open is at https://excelano.com/slipcase/quarterly-report.pdf.slpc — a one-page PDF inside a container with a flyleaf rich enough to show every renderer the editor has. Download it, then double-click it: the PDF opens in the registered reader and an icon by the clock shows that the document is open. Right-click the container, choose Show more options and then View flyleaf to see the window. Starting Slipcase from the Start menu opens the window with nothing in it. The subject of the document is invented: no real person, organisation, matter or date appears in it.
 
-To exercise the rest: the flyleaf pane on the right edits every value by its kind, and a save keeps the comments, key order, whitespace and quoting of everything you did not touch. New container asks which file to put in and where the container should go, writes it, and opens it, so any file you have to hand is enough to make a second container from nothing.
+To exercise the rest: the flyleaf pane edits every value by its kind, and a save keeps the comments, key order, whitespace and quoting of everything you did not touch. New container asks which file to put in and where the container should go, writes it, and opens it, so any file you have to hand is enough to make a second container. A container holding a program under a document's name is refused with a message, and that is intended.
 
-The package declares runFullTrust and no other capability. It opens the file it was launched with or one chosen through Open, and writes only where a person points a save dialog; it asks for no broad filesystem access and no device. It makes no network connection of any kind.
+The package declares runFullTrust and no other capability. It reads the container it is launched with, keeps a working copy inside its own per-user application data, asks the shell to open that copy with the application registered for the file type, and writes the container back when the copy changes. It asks for no broad filesystem access and no device, and makes no network connection.
 
 The .slpc file type association is registered so a downloaded container opens with a double-click, and is claimed only as this application's own format.
 """
@@ -113,37 +113,51 @@ keywords = "Flyleaf,Container,slpc,Archiv,TOML,Datei,Dokument,Verschlagwortung,z
 
 [locales."de-de".microsoft]
 name = "Slipcase"
-# Not the shared description. The paragraph about what a macOS build reports
-# when a content file was stored as an executable is cut here: that card line is
-# gated to Unix, because a permission bit is not what makes a file executable
-# on Windows, so on Windows it describes something nobody will ever see.
-# Everything else is word for word the shared text above.
+# Not the shared description. The shared one is the Mac App Store's, whose
+# version is the window alone; this package has both programs, so a double-click
+# opens the document, edits go back, and policy can refuse.
 description = """
 Ein Slipcase-Container ist eine Datei, die ein Dokument beliebigen Typs zusammen mit dem Flyleaf enthält, das es beschreibt. Kopieren, senden oder verschieben Sie den Container, und das Flyleaf geht mit. Statt in einem Dateinamen zu stecken, der abgeschnitten wird, in einer Begleitdatei, die verlorengeht, oder in der Datenbank eines anderen.
 
-Slipcase öffnet einen Container und zeigt, was darin ist, und erstellt einen aus einer Datei Ihrer Wahl.
+Ein Doppelklick auf einen Container öffnet das Dokument darin in dem Programm, das Sie für diesen Dateityp ohnehin benutzen. Bearbeiten Sie es dort, speichern Sie wie sonst auch, und die Änderung wird in den Container zurückgeschrieben. Nichts muss exportiert und wieder eingelesen werden.
 
-WAS SIE SEHEN
+Slipcase hat auch ein Fenster, das das Flyleaf zeigt und einen Container aus einer Datei Ihrer Wahl erstellt.
+
+SOLANGE EIN DOKUMENT OFFEN IST
+
+Ein Symbol neben der Uhr beantwortet mit seiner Farbe eine Frage: ob Ihre Arbeit dort ist, wo sie hingehört. Sein Menü nennt die offenen Dokumente und zeigt das Flyleaf eines jeden.
+
+Endet ein Programm oder der Rechner, während ein Dokument offen ist, liegt die Änderung weiterhin auf der Platte, und Slipcase schreibt sie beim nächsten Lauf in ihren Container zurück. Gefragt werden Sie nur, wenn der Container sich ebenfalls geändert hat, sodass nur Sie sagen können, welche Fassung gemeint war.
+
+WAS DAS FENSTER ZEIGT
+
+Klicken Sie mit der rechten Maustaste auf einen Container und wählen Sie View flyleaf, oder starten Sie Slipcase und öffnen Sie einen. Ein Kontrollkästchen legt fest, dass ein Doppelklick das Flyleaf zeigt, statt das Dokument zu öffnen.
 
 Name und Größe der Inhaltsdatei. Womit Ihr System sie öffnen würde. Das Flyleaf als Baum, jeder Wert an Ort und Stelle bearbeitbar. Und das Urteil des Containers gegenüber der Spezifikation, in deren eigenen Worten, einschließlich der beiden Antworten, die weder Bestehen noch Scheitern sind: unbestimmt, wenn das Flyleaf nicht gelesen werden kann, und außerhalb des Geltungsbereichs, wenn er für eine neuere Fassung des Formats geschrieben wurde.
 
 WAS SIE TUN KÖNNEN
 
-Öffnen übergibt die Inhaltsdatei dem Programm, das für diesen Dateityp vorgesehen ist. Entpacken schreibt sie, wohin Sie wollen. Ersetzen tauscht sie gegen eine andere Datei. Speichern schreibt das bearbeitete Flyleaf zurück und behält dabei Ihre Kommentare, Ihre Schlüsselreihenfolge und jeden Leerraum, den Sie nicht angefasst haben, samt allem anderen im Container, das Slipcase nicht kennt.
+Öffnen tut, was ein Doppelklick tut. Entpacken schreibt sie, wohin Sie wollen. Ersetzen tauscht sie gegen eine andere Datei. Speichern schreibt das bearbeitete Flyleaf zurück und behält dabei Ihre Kommentare, Ihre Schlüsselreihenfolge und jeden Leerraum, den Sie nicht angefasst haben, samt allem anderen im Container, das Slipcase nicht kennt.
 
 Neu Geschriebenes wird zurückgelesen und geprüft, bevor es etwas ersetzt: ein Speichern, das einen Container ergäbe, den das Format nicht annimmt, ändert nichts auf der Platte. Ein Container, den Sie nicht geändert haben, wird gar nicht erst neu geschrieben.
 
 Neuer Container fragt, welche Datei hinein soll und wohin der Container gehört, schreibt ihn und öffnet ihn dann, damit das Flyleaf dort entsteht, wo es auch bearbeitet wird. Eine große Inhaltsdatei packt mit Fortschrittsbalken und Anhalten, und Anhalten lässt nichts zurück. Eine Datei, die das Format nicht als Inhaltsdatei annimmt, wird abgelehnt, sobald Sie sie wählen.
 
-WAS ES IHNEN SAGT UND NICHT FÜR SIE ENTSCHEIDET
+WAS ES ÖFFNET
 
-Slipcase berichtet. Es hält nichts auf.
+Gewöhnliche Dokument- und Bildtypen. Eine Inhaltsdatei, deren Inhalt ein Programm ist, während ihr Name ein Dokument verspricht, wird abgelehnt, bevor etwas auf die Platte gelangt, und Sie erfahren, warum. Eine Datei, deren Typ nicht auf der Liste steht, lässt sich weiterhin entpacken.
 
 Kam ein Container von anderswo (heruntergeladen oder Ihnen geschickt), sagt Slipcase das, und auch die entpackte Inhaltsdatei wird markiert, damit Ihr System sie mit der Vorsicht behandelt, die es allem von außen entgegenbringt, statt sie zu öffnen, als wäre sie Ihre eigene. Das Flyleaf zu bearbeiten und zu speichern löscht das nicht still: Slipcase sagt Ihnen danach weiterhin, woher der Container kam. Es gilt auch andersherum: eine Datei von anderswo sagt das weiterhin auf dem Container, in den Sie sie packen.
 
 Namen werden mit ausgeschriebenen Zeichen gezeigt, die Text umordnen, damit sich eine Inhaltsdatei nicht als ein Dateityp ausgeben kann, während sie ein anderer ist.
 
-Wo Ihr System nicht sagt, was eine Inhaltsdatei öffnet, sagt Slipcase nichts, statt zu raten. Es bringt keine Tabelle mit, die Dateinamen auf Typen abbildet, und sieht nie in eine Inhaltsdatei hinein, um einen zu erraten. Was Sie bekommen, sind Auskünfte (woher die Datei kam, was sie war, ob der Container wohlgeformt ist), und die Entscheidung bleibt Ihre.
+Wo Ihr System nicht sagt, was eine Inhaltsdatei öffnet, sagt Slipcase nichts, statt zu raten. Es bringt keine Tabelle mit, die Dateinamen auf Typen abbildet, und sieht nie in eine Inhaltsdatei hinein, um einen zu erraten.
+
+FÜR ADMINISTRATOREN
+
+Welche Dateitypen geöffnet werden dürfen und was ein Doppelklick tut, ist per Gruppenrichtlinie einstellbar und festsetzbar; eine ADMX-Vorlage ist separat erhältlich. Computerrichtlinie hat Vorrang vor Benutzerrichtlinie, diese vor den eigenen Einstellungen eines Benutzers, und eine Sperrliste schlägt alles. Die Liste schützt vor Versehen. Eine Sicherheitsgrenze ist sie nicht, denn ein Container ist ein gewöhnliches ZIP-Archiv.
+
+Eine Befehlszeile gehört dazu: slipcase-open öffnet einen Container, listet auf, was offen ist, und stellt wieder her, was zurückgelassen wurde.
 
 WAS ES NICHT TUT
 
@@ -158,13 +172,19 @@ Slipcase ist Open Source, und ebenso das Format, das es liest, und die Bibliothe
 short-description = """
 Ein Slipcase-Container ist eine Datei, die ein Dokument samt seinem Flyleaf enthält. Das Flyleaf reist mit dem Dokument, statt in einem Dateinamen, einer Begleitdatei oder fremden Datenbank zu stecken.
 
-Slipcase erstellt Container und öffnet sie: die Inhaltsdatei, womit Ihr System sie öffnen würde, und das Flyleaf als bearbeitbaren Baum, mit Öffnen, Entpacken, Ersetzen und Speichern. Wo Ihr System nicht sagt, was eine Datei öffnet, sagt Slipcase nichts, statt zu raten.
+Ein Doppelklick öffnet das Dokument in dem Programm, das Sie dafür ohnehin benutzen. Beim Speichern wird die Änderung zurückgeschrieben. Das Fenster zeigt das Flyleaf als bearbeitbaren Baum und erstellt neue Container.
 """
 features = [
+  "Doppelklick auf einen .slpc-Container, und das Dokument darin öffnet sich in dem Programm, das Sie für diesen Dateityp ohnehin benutzen.",
+  "Bearbeiten und speichern wie sonst auch. Die Änderung wird in den Container zurückgeschrieben; nichts muss exportiert und wieder eingelesen werden.",
+  "Ein Symbol neben der Uhr beantwortet, ob Ihre Arbeit dort ist, wo sie hingehört, und sein Menü nennt die offenen Dokumente.",
+  "Endet ein Programm oder der Rechner, während ein Dokument offen ist, geht die Änderung beim nächsten Mal in ihren Container zurück.",
   "Das Flyleaf reist mit dem Dokument: eine Datei hält die Inhaltsdatei und das Flyleaf, das sie beschreibt.",
   "Erstellt einen Container aus einer Datei Ihrer Wahl und öffnet ihn, damit das Flyleaf dort entsteht, wo es bearbeitet wird. Große Inhaltsdateien packen mit Fortschrittsbalken und Anhalten.",
   "Das Flyleaf an Ort und Stelle bearbeiten und speichern. Kommentare, Schlüsselreihenfolge und Leerraum, die Sie nicht angefasst haben, überleben das Neuschreiben.",
-  "Übergibt die Inhaltsdatei dem Programm, das Ihr System für diesen Dateityp vorgesehen hat. Keine Vorschau, kein Raten von Typen.",
+  "Auf Wunsch zeigt ein Doppelklick das Flyleaf statt des Dokuments, und View flyleaf steht in jedem Fall im Kontextmenü.",
+  "Eine Inhaltsdatei, die ein Programm unter dem Namen eines Dokuments ist, wird abgelehnt, bevor etwas auf die Platte gelangt.",
+  "Welche Dateitypen geöffnet werden dürfen, ist per Gruppenrichtlinie einstellbar und festsetzbar; eine ADMX-Vorlage ist separat erhältlich.",
   "Sagt, wenn ein Container von anderswo kam, und markiert die entpackte Inhaltsdatei, damit Ihr System sie ebenso vorsichtig behandelt.",
   "Nennt das Urteil des Containers gegenüber der Spezifikation in deren eigenen Worten, einschließlich unbestimmt und außerhalb des Geltungsbereichs.",
   "Neu Geschriebenes wird zurückgelesen und geprüft, bevor es etwas ersetzt, und ein unveränderter Container wird gar nicht neu geschrieben.",
@@ -233,37 +253,51 @@ keywords = "flyleaf,container,slpc,archive,toml,file,document,tagging,zip,viewer
 
 [locales."en-us".microsoft]
 name = "Slipcase"
-# Not the shared description. The paragraph about what a macOS build reports
-# when a content file was stored as an executable is cut here: that card line is
-# gated to Unix, because a permission bit is not what makes a file executable
-# on Windows, so on Windows it describes something nobody will ever see.
-# Everything else is word for word the shared text above.
+# Not the shared description. The shared one is the Mac App Store's, whose
+# version is the window alone; this package has both programs, so a double-click
+# opens the document, edits go back, and policy can refuse.
 description = """
 A Slipcase container is one file holding a document of any type together with a flyleaf describing it. Copy the container, send it, or move it to another machine and the flyleaf goes too, instead of living in a filename that gets truncated, a sidecar file that gets separated, or a database on somebody else's computer.
 
-Slipcase opens a container and shows what is inside, and makes one out of a file you choose.
+Double-click a container and the document inside opens in the application you already use for that kind of file. Edit it there, save as you normally would, and the edit is written back into the container. There is nothing to export and re-import.
 
-WHAT YOU SEE
+Slipcase also has a window, which shows the flyleaf and makes a container out of a file you choose.
+
+WHILE A DOCUMENT IS OPEN
+
+An icon by the clock answers one question with its color: whether your work is where it should be. Its menu names the documents that are open and shows the flyleaf of any of them.
+
+If an application or the machine stops while a document is open, the edit is still on disk, and Slipcase puts it back into its container the next time it runs. You are asked only when the container changed as well, so that only you can say which version was meant.
+
+WHAT THE WINDOW SHOWS
+
+Right-click a container and choose View flyleaf, or start Slipcase and open one. A checkbox makes a double-click show the flyleaf instead of opening the document.
 
 The content file's name and size. What your operating system says would open it. The flyleaf as a tree, with every value editable in place. And the container's verdict against the specification, in the specification's own words, including the two answers that are neither a pass nor a failure: a container whose flyleaf cannot be read is undetermined, and one written to a newer version of the format is out of scope.
 
 WHAT YOU CAN DO
 
-Open hands the content file to whatever application is registered for that kind of file. Extract writes it somewhere you choose. Replace swaps it for a different file. Save writes an edited flyleaf document back, keeping your comments, your key order, and any whitespace you did not touch, along with anything else in the container that Slipcase does not recognize.
+Open does what a double-click does. Extract writes it somewhere you choose. Replace swaps it for a different file. Save writes an edited flyleaf document back, keeping your comments, your key order, and any whitespace you did not touch, along with anything else in the container that Slipcase does not recognize.
 
 A rewrite is read back and checked before it replaces anything, so a save that would produce a container the format does not accept changes nothing on disk. A container you did not change is not rewritten at all.
 
 New container asks which file to put in and where the container should go, writes it, and then opens it, so the flyleaf is filled in where the rest of it gets edited. A large content file packs with a progress bar and a Stop, and stopping leaves nothing behind. A file the format will not accept as a content file is refused when you choose it, rather than after you have said where the container goes.
 
-WHAT IT TELLS YOU, AND DOES NOT DECIDE FOR YOU
+WHAT IT WILL OPEN
 
-Slipcase reports. It does not gate.
+Ordinary document and image types. A content file whose contents are a program while its name claims to be a document is refused before anything reaches the disk, and you are told why. A file of a type that is not on the list can still be extracted.
 
 If a container arrived from elsewhere (downloaded, or sent to you), Slipcase says so, and the content file you extract is marked as well, so your computer treats it with the caution it gives anything that came from outside rather than opening it as though you had made it yourself. Editing the flyleaf and saving does not quietly erase that: Slipcase still tells you where the container came from afterwards. It travels the other way too: a file that arrived from elsewhere still says so on the container you pack it into.
 
 Names are shown with the characters that reorder text written out, so a content file cannot present itself as one kind of file while being another.
 
-Where your operating system will not say what opens a content file, Slipcase says nothing rather than guessing. It ships no table matching filenames to types and never inspects a content file's contents to guess at one. What you get is information (where the file came from, what it was, whether the container is well formed), and the decision stays yours.
+Where your operating system will not say what opens a content file, Slipcase says nothing rather than guessing. It ships no table matching filenames to types and never inspects a content file's contents to guess at one.
+
+FOR ADMINISTRATORS
+
+The file types that may be opened, and what a double-click does, are configurable and lockable through Group Policy, with an ADMX template available separately. Machine policy takes precedence over user policy, which takes precedence over a user's own settings, and a deny list wins over everything. The list guards against mistakes. It is not a security boundary, because a container is an ordinary ZIP archive.
+
+A command line is included: slipcase-open opens a container, lists what is open, and recovers what was left behind.
 
 WHAT IT DOES NOT DO
 
@@ -278,13 +312,19 @@ Slipcase is open source, and so is the format it reads and the library that read
 short-description = """
 A Slipcase container is one file holding a document together with the flyleaf that describes it, so the flyleaf travels with the document instead of living in a filename, a sidecar, or somebody else's database.
 
-Slipcase makes containers and opens them: the content file, what would open it on your computer, and the flyleaf as a tree you can edit, with Open, Extract, Replace and Save. Where your computer will not say what opens a file, Slipcase says nothing rather than guessing.
+Double-click a container and the document opens in the application you already use for it. Save, and the edit is written back. The window shows the flyleaf as a tree you can edit, and makes new containers.
 """
 features = [
+  "Double-click a .slpc container and the document inside opens in the application you already use for that kind of file.",
+  "Edit and save as you normally would. The edit is written back into the container, with nothing to export and re-import.",
+  "An icon by the clock answers whether your work is where it should be, and its menu names the documents that are open.",
+  "If an application or the machine stops while a document is open, the edit goes back into its container next time.",
   "The flyleaf travels with the document: one file holds the content file and the flyleaf describing it.",
   "Makes a container out of a file you choose, then opens it so the flyleaf is filled in where the rest gets edited. A large content file packs with a progress bar and a Stop.",
   "Edit the flyleaf in place and save. Comments, key order and whitespace you did not touch survive the rewrite.",
-  "Hands the content file to whatever your computer has registered for that kind of file. No preview, no guessing at types.",
+  "A checkbox makes a double-click show the flyleaf instead, and View flyleaf is in the right-click menu either way.",
+  "A content file that is a program under a document's name is refused before anything reaches the disk, and you are told why.",
+  "The file types that may be opened are configurable and lockable through Group Policy, with an ADMX template available separately.",
   "Says when a container arrived from elsewhere, and marks the content file you extract so your computer treats it with the same caution.",
   "Reports the container's verdict against the specification in its own words, including undetermined and out of scope.",
   "A rewrite is read back and checked before it replaces anything, and a container you did not change is not rewritten at all.",

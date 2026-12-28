@@ -6,7 +6,7 @@ on the platform that has no freedesktop database to put them in.
     powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
     powershell -ExecutionPolicy Bypass -File packaging\windows\uninstall.ps1
 
-`install.ps1 -NoBinary` registers the association without copying an executable,
+`install.ps1 -NoPrograms` registers the association without copying the executables,
 and `-Prefix DIR` puts the files somewhere else. `uninstall.ps1 -KeepFiles`
 removes the association and leaves them.
 
@@ -29,17 +29,20 @@ package's registry writes are virtualized.
 | --- | --- |
 | `install.ps1` | Writes the registry keys, copies the files, makes the Start menu shortcut |
 | `uninstall.ps1` | Removes all of it. Copied into the install directory, because Add/Remove Programs points at it and a checkout may be gone |
+| `slipcase-open*.ico` | The tray's icons, one per state. `make-state-icons.ps1` tints them from the plain one |
+| `*.manifest` | The Win32 application manifests each `build.rs` embeds |
+| `policy/` | The ADMX and ADML pair, which is not in the package |
 | `slipcase.ico` | The icon, nine sizes. Built from the Linux SVG, not drawn separately |
 | `assets/` | The five PNGs `AppxManifest.xml` names, from the same SVG. Committed for the same reason the `.ico` is |
 | `make-ico/` | The tool that builds both |
 | `AppxManifest.xml.in` | The MSIX manifest, with the identity and the version left as placeholders |
 | `identity.psd1` | What Partner Center assigned when the name was reserved. The one place those values live |
-| `build-msix.ps1` | Builds the package from a release binary, and optionally signs it and runs the certification kit |
+| `build-msix.ps1` | Builds the package from the two release binaries, and optionally signs it and runs the certification kit |
 
 ## Two scripts rather than an installer
 
 The lightest thing that registers an extension properly and uninstalls cleanly,
-which is what the application needs: one executable, one icon, and no runtime
+which is what the application needs: two executables, their icons, and no runtime
 files of its own. MSI through WiX, Inno Setup, and NSIS are all
 rejected for the same reason: each needs a toolchain that is not on a
 stock Windows and not in this repository's build, to produce a package that
@@ -59,8 +62,7 @@ away from somebody who would rather not have one.
 files to the shell, or registers a file type**, measured against a signed
 package built from a release binary and installed. `opens_with` gets the same
 answers inside the container as outside, because MSIX virtualizes what a
-package writes and not what it reads. `opener::open` reaches the shell from
-inside and the handler starts. And the association declared in
+package writes and not what it reads. And the association declared in
 `AppxManifest.xml` works on its own: a double-clicked container launches the
 packaged binary with no registry key written by anybody.
 
@@ -116,7 +118,9 @@ Everything under `HKEY_CURRENT_USER`.
 | `Software\Classes\MIME\Database\Content Type\application/vnd.excelano.slipcase+zip` → `Extension` | `.slpc` | The same statement, type to name |
 | `Software\Classes\Excelano.Slipcase` | `Slipcase Container` | What Explorer's Type column shows |
 | `…\DefaultIcon` | `slipcase.ico,0` | What Explorer draws |
-| `…\shell\open\command` | `"…\slipcase-desktop.exe" "%1"` | What a double-click runs |
+| `…\shell\open\command` | `"…\slipcase-open.exe" "%1"` | What a double-click runs |
+| `…\shell\viewflyleaf\command` | `"…\slipcase-open.exe" view "%1"` | *View flyleaf* |
+| `…\shell\opencontent\command` | `"…\slipcase-open.exe" open "%1"` | *Open content file* |
 | `…\Application` → `ApplicationName` | `Slipcase` | The name a person recognizes |
 | `Software\Classes\Applications\slipcase-desktop.exe` | `FriendlyAppName` | The Open With list |
 | `Software\Microsoft\Windows\CurrentVersion\Uninstall\Slipcase` | — | Add/Remove Programs |
@@ -242,3 +246,148 @@ different file.
 **The manifest declares `runFullTrust` and nothing else.** A capability asked for
 and unused is a question at certification with no good answer, and the
 justification field caps at 500 characters and truncates silently at the paste.
+
+## Sessions, the tray and the command line
+
+### MSIX redirects `%LOCALAPPDATA%`, and the process is not told
+
+A packaged process that asks for `%LOCALAPPDATA%` is given
+`…\Packages\<family>\LocalCache\Local` instead, and the read view is *merged*, so
+it also sees whatever is in the real location and cannot tell the two apart. A
+redirection layer can tombstone a file belonging to the layer beneath it and
+cannot remove a directory there.
+
+Asking for the variable leaves session directories that survive their own
+removal, an empty `content/` and a record that the session list and the tray
+show as a session. The failure is permanent, not transient, and no process
+holds anything — the same executable, byte for byte, with the same package
+identity, removes the directory when it runs from the staging tree and never
+removes it when it runs from the install location.
+
+`session::platform_base` asks Windows where the package keeps its data rather
+than asking for a variable it will not be given. `LocalCacheFolder` rather than
+`LocalFolder`, because the cache is the store Windows neither roams nor puts in
+a device backup, which is what a copy of somebody's content file should be.
+
+**Anything measured about this product goes through the shipped artifact**,
+because the package is part of the product: a harness driving the unpackaged
+binary never reproduces this.
+
+### `IAttachmentExecute` is not what reads Mark of the Web
+
+Asking `CheckPolicy` about marked and unmarked files across several extensions,
+and reading the raw `HRESULT` rather than the `Result` the bindings collapse it
+into, gives identical answers for marked and unmarked files, and what moves them is `SetSource` and the extension.
+That interface is for a client which has *received* an attachment and is
+deciding whether to save and run it, so the zone comes from the source it is
+told about rather than from the file.
+
+What does consult the mark is `ShellExecuteEx`. So the launcher is that call
+with the two flags that would switch the check off (`SEE_MASK_NOZONECHECKS` and
+`SEE_MASK_FLAG_NO_UI`) deliberately absent. **A requirement that is a negative
+is weaker than one that is a call**, so the mask is a named constant with a test
+over it, in `platform::shell`.
+
+### The console subsystem cannot ship
+
+A `WINDOWS_CUI` binary, packaged and double-clicked, raises a full-size console
+window titled with its path under `WindowsApps`, and it stays for as long as the
+session does rather than flashing. The binary is the windows subsystem, with
+the console attached back when a terminal started it, which is also what
+keeps `slipcase-open open` at a prompt behaving like a command.
+
+### The execution alias is not optional
+
+The binary under `WindowsApps` is ACL'd against being run directly, so without
+`windows.appExecutionAlias` every verb the command line offers would be
+unreachable from the installed product. `slipcase-open` DESIGN §9 keeps the command line a
+shipped interface rather than a test harness, and this is what makes that true
+of the packaged build.
+
+**A double hyphen cannot appear in an XML comment**, and `makeappx` refuses a
+manifest that has one.
+
+### A message box on a thread dies with its process
+
+The refusal is a `MessageBoxW` on a thread of its own, because the caller can be
+the resident loop and a modal loop there would stop every open session's watcher
+for as long as somebody left the box up. An invocation that refused and held
+nothing would return immediately and take the thread, and the box, down with
+it, so on a cold double-click (nothing of this tool running) the refusal
+would never appear. `Channel::stay_until_seen` closes that: the box still goes
+on a thread, and the process joins it on its way out. The front door is dropped
+first, so a refusal somebody leaves on screen does not hold a bound pipe that
+nothing is accepting on; opening an ordinary container while the box is up still
+works.
+
+Nothing automated can watch a modal dialog's *contents*, which is why the zone
+warning below is a hand check, but whether a window belonging to this process
+exists at all is `MainWindowHandle`, and a script can have that.
+
+### Two ways of asking "is the tray up", one of which lies
+
+The tray's window is an ordinary top-level window of class `slipcase-open-tray`,
+invisible (`WINDOW_STYLE(0)`, no parent). **`FindWindowW` returns 0 for it and
+`EnumWindows` finds it**, on the same running process in the same second, so a
+`FindWindowW` probe reports "no tray icon" falsely. Enumerate and match on the owning process id, the same
+correction `screenshot.ps1` makes.
+
+Two further notes for anything scripted against the tray. An instance killed
+with `Stop-Process -Force` never runs the tray's `Drop`, so
+`Shell_NotifyIcon(NIM_DELETE)` is skipped and the dead icon stays in the
+notification area until something hovers over it. A sweep of tests leaves a row
+of them, and they are debris rather than a defect. And `Shell.Application`'s
+verb launched from a console host puts a console in the process's ancestry;
+`wscript.exe` running a two-line `.vbs` is a launcher with none, which is what
+Explorer looks like.
+
+### `is_terminal` is not "a command line started this"
+
+`std::io::stderr().is_terminal()` is false for a **pipe**, so a shell that
+redirects (and this crate's own process tests, which spawn with `Stdio::piped`)
+answers no to a question meant to distinguish a shell from a double-click.
+Since the standing list gates whether a process stays, a redirected refusal
+judged that way is given a tray icon and stays forever.
+
+What separates them is whether the process was handed standard handles at all.
+Explorer gives a windows-subsystem process none, `attach_console` has already
+joined the parent's console where there was one, and a redirect still counts as
+a shell, which is the intent `slipcase-open` DESIGN §9 states and `is_terminal` only
+approximates. `Voice` keeps `is_terminal`, because *is somebody reading these
+lines* is a different question that a redirect really does change.
+
+## Policy is a separate download
+
+`policy/` holds `SlipcaseOpen.admx` and `en-US\SlipcaseOpen.adml`. They are not
+in the package and cannot be: an MSIX runs no code at install, so it cannot
+place files in `PolicyDefinitions`. That is how Microsoft ships its own.
+
+    %SystemRoot%\PolicyDefinitions\                        one machine
+    \\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\  a central store
+
+`slipcase-open/src/policy/registry.rs` reads the keys they write. The two agree by test rather
+than by care: `the_admx_writes_the_keys_and_values_this_module_reads` reads the
+ADMX and fails if a value name appears in one and not the other. That pair is
+worth a test because nothing at run time consults an ADMX: a renamed value
+produces a policy that appears applied in the Group Policy editor and governs
+nothing, with no error anywhere.
+
+**The `Policies` subtree keeps standard users out under `HKCU` as well as
+`HKLM`**: writing it from an ordinary account is refused. That
+is the property `slipcase-open` DESIGN §10 relies on, and it means the two policy layers cannot
+be exercised without elevation: the user's own key is what the unelevated
+checks use, and every layer goes through the same reader.
+
+## Checks by hand
+
+Two things nothing automated can do, both needing a person at a Windows desktop:
+
+- **The zone warning.** A marked container's content file carries `ZoneId=3`
+  onto the extracted copy, and `ShellExecuteEx` is called with the check left
+  on, but whether the warning is *displayed* takes a person watching. Nothing
+  automated can watch a modal dialog, and the suite never reaches the launcher
+  on any platform.
+- **The ADMX in the Group Policy editor.** The pair is well formed and every
+  reference in it resolves, which is checked; that `gpedit.msc` renders it and
+  writes the values expected needs the files in `PolicyDefinitions`, which needs
+  administrator.

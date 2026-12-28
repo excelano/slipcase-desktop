@@ -7,7 +7,9 @@
 
 ## 1. What this repository is
 
-A desktop application that opens a `.slpc` file, shows its flyleaf, hands the content file to whatever application the operating system has registered for it, and makes a container out of a file a person chooses. It is presented to a person as **Slipcase**; the crate and the binary are `slipcase-desktop`, so nothing on `PATH` collides with the command-line tool.
+The window of Slipcase: it opens a `.slpc` file, shows its flyleaf, and makes a container out of a file a person chooses. The crate and the binary are `slipcase-desktop`, so nothing on `PATH` collides with the command-line tool.
+
+**Slipcase is one product in two programs.** `slipcase-open`, the workspace member of that name, opens a content file in its own application and writes edits back, and is what a double-click starts. It has a design document of its own, cited here as `slipcase-open §4`. The two are installed side by side and each starts the other from its own directory. They stay two programs because one has to live as long as an edit does and the other as long as a window does, and because the engine that decides what may be opened has no window toolkit in it.
 
 The application parses no containers. Every read, every write, and every verdict comes from `slpc`, the library in `excelano/slpc-rust`: making a container is `slpc::pack_reader` the way opening one is `slpc::validate`. Where it needs behavior the library lacks, the behavior goes into the library.
 
@@ -21,7 +23,7 @@ The specification in `excelano/slipcase` is the authority on the format, and thi
 - **The library** — `slpc`, from crates.io at a published version. Never a path dependency in a committed manifest.
 - **The flyleaf editor** — `flyleaf` and `flyleaf-core`, from `excelano/flyleaf`, from crates.io. One editor across the Excelano applications rather than two that drift. It depends on the same `toml_edit` major that `slpc` re-exports and must, since a `DocumentMut` from one is handed to the other.
 - **File dialogs** — `rfd`, whose default features are `xdg-portal` and `wayland`, both pure Rust. Its `gtk3` feature links C through `gtk-sys` and must stay off.
-- **Launching the content file** — `opener`, which hands a path to the platform's own mechanism.
+- **Launching the content file** — `slipcase-open`, the program beside this one. The crate of that name is also a path dependency, for the settings, the lock and the session records the two programs share.
 - **TOML** — none taken directly. `slpc` re-exports the `toml_edit` it is built on.
 - **The macOS type question** — `objc2`, `objc2-foundation`, `objc2-app-kit` and `objc2-uniform-type-identifiers`. Launch Services is a C API and `forbid(unsafe_code)` is a property of this crate's own source, so the question goes through bindings that carry the unsafe on our behalf, as `rfd` and `opener` already do. Every call `src/opens_with.rs` makes into them is a safe function. Their features are named rather than taken: `cargo add` enables 176 features of `objc2-foundation`, and compiling that has been seen to segfault inside LLVM's debug information emission.
 - **The desktop's light and dark setting, on Linux only** — `zbus`, pure Rust and no build script. It is already compiled on this target under `accesskit_unix`, which arrives through `egui-winit`, so it adds no crate. `default-features` is off, so `async-io` is named rather than taken, which is the feature `accesskit` already turns on.
@@ -66,9 +68,13 @@ A single window.
 
 **The flyleaf is the window.** It gets the space rather than a panel down one side.
 
-**The content file is a card**: its filename, its size, what the operating system says would open it, and the three things that can be done with it. **Open** extracts it and launches whatever the platform registered. **Extract** puts it where the user says and launches nothing. **Replace** puts another file in its place. It is not previewed.
+**The content file is a card**: its filename, its size, what the operating system says would open it, and the three things that can be done with it. **Open** opens it in whatever the platform registered and writes edits back. **Extract** puts it where the user says and launches nothing. **Replace** puts another file in its place. It is not previewed.
 
-**Showing a container asks for focus on Open**, so a double-click followed by Enter is all the interaction takes. The focus is asked for once and only where the button is enabled: every frame would pin it there and leave the tree and the Save unreachable from the keyboard, and a focus ring on a disabled button says press me about a button that cannot be pressed. Opening the content file automatically was rejected — it would make a container an autorun archive, which is the thing store review exists to catch.
+**Showing a container asks for focus on Open**, so a double-click followed by Enter is all the interaction takes. The focus is asked for once and only where the button is enabled: every frame would pin it there and leave the tree and the Save unreachable from the keyboard, and a focus ring on a disabled button says press me about a button that cannot be pressed. The window never opens a content file without being asked.
+
+**Open hands the container to `slipcase-open`**, so one engine decides what may be opened, whichever way somebody asked. A content file policy refuses is refused in the card with the reason, and Extract still works on it: the allowlist is about opening, and extracting launches nothing. While a session holds the content file, the card says so and offers no Replace.
+
+**What a double-click opens is a checkbox in the bar.** It writes the `double_click` setting `slipcase-open` reads (`slipcase-open §10`), and shows what the settings add up to rather than what was last pressed. Where an administrator has settled it, it is drawn and cannot be changed.
 
 **The window follows the desktop's light and dark setting, and on Linux it has to ask.** `winit` answers `system_theme()` from `should_use_dark_mode()` on Windows and from `NSApplication`'s `effectiveAppearance` on macOS, and returns `None` on Linux unconditionally, so egui falls back to dark whatever the desktop is set to. The `portal-theme` crate reads the XDG desktop portal's `org.freedesktop.appearance color-scheme` and follows it, and is empty on the two platforms where the toolkit answers, since pinning a preference there would replace a live answer with a stale one. It follows rather than reading once, because `ThemeChanged` gives the other two platforms that for free.
 
@@ -130,15 +136,17 @@ Arbitrary TOML, with no schema knowledge. Past the two keys SPEC §2.2 requires,
 
 Neither question may be guessed. Which file goes in is the whole of what is being asked for, and where the container lands is a location — `slipcase pack` defaults to writing beside the content file, which is a convention a command line can afford and a button cannot. The second dialog is a save dialog, so the platform asks before overwriting and the answer to that question is the only permission this needs. The naming convention is offered rather than imposed: the dialog is prefilled with the content file's name and `.slpc` after it. Nothing here reads a container's name to find out what is inside it.
 
-**The content file's mark comes with it, and without that, packing is a way to launder a download.** A container this process writes carries no mark of its own, so packing a gated file, opening the container — which the card would then call local — and pressing Open would hand the operating system an unmarked copy of a file it had gated, every step being somebody's ordinary use of the window. `create` carries the content file's mark onto the container, and `tests/handover.rs` walks the whole trip rather than the container alone, because what matters is the file the platform is handed at the end of it. A carry that fails is said and not fatal, which is this section's decision for `staging.rs` too: what opens a container is this application, which reports provenance rather than acting on it.
+**The content file's mark comes with it, and without that, packing is a way to launder a download.** A container this process writes carries no mark of its own, so packing a gated file, opening the container — which the card would then call local — and pressing Open would hand the operating system an unmarked copy of a file it had gated, every step being somebody's ordinary use of the window. `create` carries the content file's mark onto the container, and `tests/provenance.rs` walks the whole trip rather than the container alone, because what matters is the file the platform is handed at the end of it. A carry that fails is said and not fatal, which is this section's decision for `staging.rs` too: what opens a container is this application, which reports provenance rather than acting on it.
 
 **One write at a time.** Making a container ends by showing it, exactly as opening one does, so a person who opened a container while one was being packed would watch it replaced a moment later, taking any unsaved edit with it. A pack under way disables the same presses the window already disables for a dialog, the card's three included.
 
-**The content file: extract and replace, as explicit actions.** No temporary-file watching and no save interception. The user says when they are done and the application does not guess.
+**The content file: extract and replace, as explicit actions.** Edits made after Open come back through `slipcase-open`, which watches for them; the window does not.
+
+**Two programs may write one container, and a lock decides whose turn it is.** Every write takes an advisory lock named for the container, from `slipcase-open`'s `lock` module, and holds it from reading the container to replacing it, so a Save keeps a content file that was written back a moment before. A Save that cannot have the lock in time says so and writes nothing.
 
 **A replacement waits for a Save.** Choosing the file is not writing it. It waits beside the flyleaf edits so that one press writes one container. Writing on the press would rewrite the same archive twice with a window between the two where a failure leaves half of what was asked for, and it would put an arbitrarily large write inside a file dialog.
 
-**Opening extracts to a temporary directory owned by the process** and removed when it exits. **Extracting writes where the user named**, which is the difference between the two actions: the application chooses a location only when nobody asked it to. It never writes beside the container it opened.
+**Extracting writes where the user named**. It never writes beside the container it opened.
 
 ---
 
@@ -201,25 +209,31 @@ Three alternatives are rejected. **Preserving the execute bit on extraction** is
 
 ## 8. Packaging and association
 
-**Naming.** The crate and the binary are `slipcase-desktop`; the application is Slipcase to a person. The release configuration here is this repository's own and not the command-line tool's.
+**Naming.** The packages, the crate and the window's binary are `slipcase-desktop`; the application is Slipcase to a person. The release configuration here is this repository's own and not the command-line tool's.
+
+**One package per platform holds both programs**, and Windows and Linux are the platforms released from this tree. The macOS arms stay in the source and are not part of a release.
 
 **The media type is the registered one, and only on Linux is the provisional name kept.** IANA registered `application/vnd.excelano.slipcase+zip` on 2026-09-16 and recorded `application/x.slipcase+zip` as a deprecated alias; SPEC §4 names the registered type and this repository neither restates nor amends it. The type string appears in no container, so nothing already written changes and what changes is every place this repository states the type to a platform. shared-mime-info has an `<alias>` element, so `slipcase-common` declares the registered type and keeps the old name resolving to it, and an installation predating the registration goes on opening containers from a file manager. macOS and Windows have no such element: a second `public.mime-type` string is a second tag of equal standing, and a second `MIME\Database` key is a second claim on the extension rather than a pointer to the first. Each would have to be carried and removed for good, and what it would buy is the file that arrives carrying the old type and no name to be typed by — which is not how a file is typed on either platform, where the extension decides. The old name is therefore dropped on both, and `install.ps1` deletes the key an upgrade would otherwise leave behind.
 
 **Extraction addresses a path the platform will accept.** A content file name can be legal, safe to join, and still not a file: Win32 resolves `CON`, `COM1`, `AUX`, `LPT1`, `PRN` and `NUL` to devices wherever they appear, so `File::create` returns `Ok`, `write_all` returns `Ok`, and no file exists afterwards, while `std::fs::read` never returns at all — it opens the console for reading and waits for input a windowed application will never supply. A path in the `\\?\` verbatim form is not parsed that way, so `slpc::content_path` builds one from a canonicalized directory and the name stops being a device without anybody deciding it is a bad name. Nothing here holds a list of reserved names: which names are devices is Windows's to know.
 
-It does not touch `extract_at`, because that path is one a person typed and §5 says the two halves of extraction differ in whose name it is. And it does not make the content file openable: `opener::open` on a device-named file fails with *the specified device name is invalid*, which is an error the application has a sentence for.
+It does not touch `extract_at`, because that path is one a person typed and §5 says the two halves of extraction differ in whose name it is. And it does not make the content file openable: the platform refuses a device-named file, with an error the application has a sentence for.
 
-**A sentence this application composes is this application's to get right.** `opener::OpenError` keeps its `Display` to a category and puts the platform's words in `source()`, so `why` in `src/main.rs` prefers the source: the card says *The specified device name is invalid. (os error 1200)* rather than *IO error*. **And `slpc::display_path` takes the verbatim prefix off for display and nothing else does**, because *Extracted to* would otherwise show a person a spelling they have never seen and could not type; every filesystem call keeps the form that works. That is a presentation rule, not a naming one.
+**`slpc::display_path` takes the verbatim prefix off for display and nothing else does**, because *Extracted to* would otherwise show a person a spelling they have never seen and could not type; every filesystem call keeps the form that works. That is a presentation rule, not a naming one.
 
 ### Linux
 
-A `shared-mime-info` XML declaring `application/vnd.excelano.slipcase+zip` with a glob on `*.slpc`, a desktop entry naming that type, and an icon. The glob is the only identification available: SPEC §4 reserves no magic bytes. Distribution is the Excelano apt repository with the runtime libraries declared as package dependencies.
+A `shared-mime-info` XML declaring `application/vnd.excelano.slipcase+zip` with a glob on `*.slpc`, two desktop entries naming that type, and an icon. The glob is the only identification available: SPEC §4 reserves no magic bytes. Distribution is the Excelano apt repository with the runtime libraries declared as package dependencies.
 
 **The media type is a subclass of `application/zip`**, so an archive tool can open a container and a desktop that knows nothing of slipcases still has something to offer. It costs the glob nothing: where a name matches `*.slpc` and the content sniffs as `application/zip`, shared-mime-info takes the glob, the magic-matched type being the parent rather than the child.
 
-**The media type and the container icon are `slipcase-common`'s**, and both products depend on it. `slipcase-open` claims the same association, two packages cannot ship one path, and dpkg refuses the second install outright — so the type could be declared in one product or the other and not both, leaving every container on a machine with the other product drawing as `application-x-generic`. `sub-class-of application/zip` does not help there: it makes `content_type_is_a` answer true and carries no icon with it. What stays here is the application icon, which is a different role.
+**A double-click opens the document because of a filename.** `slipcase-container.desktop` runs `slipcase-open` and `slipcase-desktop.desktop` runs the window. Both claim the type, and with no choice of the person's own GIO takes the first claimant by file name. A choice made in the file manager wins over that. Both entries are in Open With, which is where the other one is found.
 
-**The runtime libraries cannot be derived from the executable.** It links libc, libm and libgcc and nothing else; everything that draws a window is opened by name at run time, which is the other face of §2's claim about `wayland-sys` and `linux-raw-sys`. `dpkg-shlibdeps` sees none of it, so the dependency list is written by hand and measured by running the application and reading `/proc/PID/maps`.
+**`slipcase-open` is also the name of an empty package**, which brings the people who installed that product to this one. `slipcase-desktop` takes over its files, `/etc/slipcase/open.toml` among them, and `packaging/debian/check-upgrade.sh` checks that an administrator's edits survive the move and the removal of the empty package.
+
+**The media type and the container icon are `slipcase-common`'s**, because every Slipcase product needs them and two packages cannot ship one path: dpkg refuses the second install outright. `sub-class-of application/zip` does not help there: it makes `content_type_is_a` answer true and carries no icon with it. What stays here is the application icon, which is a different role.
+
+**The runtime libraries cannot be derived from the executable.** The window links libc, libm and libgcc and nothing else; everything that draws a window is opened by name at run time, which is the other face of §2's claim about `wayland-sys` and `linux-raw-sys`. `dpkg-shlibdeps` sees none of it, so the dependency list is written by hand and measured by running the application and reading `/proc/PID/maps`.
 
 **The package carries no maintainer scripts.** `desktop-file-utils` and `hicolor-icon-theme` own dpkg triggers on the two directories the package writes into, so the caches are rebuilt without a `postinst` asking. They are dependencies for that as much as for anything they provide at run time.
 
@@ -241,9 +255,13 @@ An application bundle with `CFBundleDocumentTypes` and an exported type declarat
 
 The extension and the media type are registered by two PowerShell scripts, everything under `HKEY_CURRENT_USER`, which is the counterpart of the Linux script's default of `~/.local` and needs no administrator. There is no all-users variant, because the machine-wide half of every key needs elevation and a script that sometimes needs it is worse than one that never does.
 
-MSI through WiX, Inno Setup and NSIS are each rejected for the same reason: every one needs a toolchain that is not on a stock Windows and not in this repository's build, to produce a package that would do what forty lines of registry writes do — the application is one executable, one icon, and no runtime files of its own.
+MSI through WiX, Inno Setup and NSIS are each rejected for the same reason: every one needs a toolchain that is not on a stock Windows and not in this repository's build, to produce a package that would do what forty lines of registry writes do — the application is two executables, their icons, and no runtime files of its own.
 
 **The channel is the Microsoft Store and the format is MSIX**, taken for the reason macOS took the Mac App Store: Windows offers to search the Store by file type when a person double-clicks something nothing is registered for. That does not revive WiX, which builds MSI. The two PowerShell scripts stay, because a Store listing is no reason to withdraw the per-user route from somebody who wants no account.
+
+**The package has one application entry, and it runs `slipcase-open.exe`.** A package may declare `.slpc` once. An upgrade keeps the default a person chose only while the association stays on the entry with the Id `Slipcase`; moved to a second entry, the choice was lost and the picker appeared. So the program a double-click needs is the one the Start tile starts too, and with no arguments it starts the window.
+
+**The right-click menu has View flyleaf and Open content file**, which mean the same whatever a double-click is set to. Windows 11 puts a package's verbs under *Show more options*. Its first menu takes only an `IExplorerCommand` handler, a COM library loaded into Explorer, which `forbid(unsafe_code)` puts out of reach.
 
 **A stale `UserChoice` is the dead association, not the ProgID.** What an uninstaller leaves behind is `Explorer\FileExts\.slpc\UserChoice`, which "always open with" writes and which outranks every other key; removing the class keys and leaving it points the extension at a ProgID that no longer exists, and Windows treats that as no association at all rather than falling back to the machine-wide one. It is the same behavior §3 records for `opens_with`, seen from the other side.
 

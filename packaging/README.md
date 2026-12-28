@@ -38,8 +38,7 @@ is true and useless: it is what every Slipcase is underneath.
 
 **The media type and the icon a container is drawn with are `slipcase-common`'s**,
 which this package depends on. Two packages cannot ship one path (dpkg refuses
-the second install outright), and `slipcase-open` claims the same association,
-so the type is declared once and every product depends on it.
+the second install outright), so the type is declared once and every product depends on it.
 `slipcase-common`'s README says why the icon is named as the generic icon as
 well as the icon.
 
@@ -52,6 +51,14 @@ which is matched on the exact type. A family missing from `MimeType=` therefore
 still opens on a double-click and still drops out of the top of Open With. The
 list is the one part of the arrangement that could not stay in `slipcase-common`,
 and adding a family there means adding it here.
+
+The policy file is installed only where `--policy` says. It is the highest layer
+on this platform, and a copy under `~/.local` would be a control an administrator
+did not put there and cannot see. **`linux/open.toml` documents every key and
+sets none of them**, because an uncommented line there would be a policy nobody
+wrote, enforced on every machine that installs the package;
+`the_policy_file_the_package_ships_says_nothing` in `slipcase-open` holds it to
+that.
 
 `install.sh` says so when the machine has no declaration of the type, asked
 of `share/mime/types` rather than of the filenames in `packages/`, since each
@@ -88,11 +95,16 @@ install as no association at all.
 
 The package the Excelano apt repository ships:
 
-    cargo build --release
+    cargo build --release --workspace
     ./packaging/debian/build-deb.sh
 
-It writes `dist/slipcase-desktop_VERSION_ARCH.deb` and then prints what the
-executable links beside what the package declares, because those two lists are
+It writes `slipcase-desktop`, which has both programs, and an empty
+`slipcase-open` that depends on it, for the people who installed that package.
+`./packaging/debian/check-upgrade.sh` installs both over the published packages
+in a scratch root and checks that an administrator's `/etc/slipcase/open.toml`
+survives. Run it after changing either.
+
+The script then prints what the executables link beside what the package declares, because those two lists are
 almost disjoint and that is the trap this package exists to avoid.
 
 **Why the two lists barely overlap is `DESIGN.md` §2's**, and it is not

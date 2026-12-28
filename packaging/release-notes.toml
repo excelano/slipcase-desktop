@@ -12,10 +12,10 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.3.2"
+version = "0.4.0"
 
 [locales]
 [locales.de-de]
-whats-new = "Beschädigte Container werden so beurteilt, wie die Spezifikation es jetzt genau festlegt: Ein Schaden an einem Eintrag, den Slipcase nicht liest, hindert das Öffnen nicht mehr, ein Flyleaf, das sich nicht lesen lässt, wird als nicht feststellbar gemeldet statt als fehlerhaft, und eine Inhaltsdatei, die als Verzeichnis gekennzeichnet ist, wird abgewiesen."
+whats-new = "Ein Doppelklick auf einen Container öffnet jetzt das Dokument darin, und Ihre Änderungen werden beim Speichern in den Container zurückgeschrieben. Soll ein Doppelklick wieder das Flyleaf zeigen, setzen Sie im Fenster das Häkchen bei „Beim Doppelklick auf einen Container das Flyleaf zeigen“. View flyleaf steht außerdem im Kontextmenü. Öffnen im Fenster schreibt Änderungen ebenfalls zurück und öffnet nur noch gewöhnliche Dokument- und Bildtypen; alles andere lässt sich weiterhin entpacken. Slipcase Open ist in Slipcase enthalten und wird nicht mehr gebraucht."
 [locales.en-us]
-whats-new = "Damaged containers are judged as the specification now states precisely: damage to a member Slipcase does not read no longer stops a container opening, a flyleaf that cannot be read is reported as undetermined rather than broken, and a content file marked as a directory is refused."
+whats-new = "Double-clicking a container now opens the document inside it, and your edits are written back into the container when you save. To have a double-click show the flyleaf as before, tick \"Show the flyleaf when I double-click a container\" in the window. View flyleaf is also in the right-click menu. Open in the window writes edits back too, and now opens ordinary document and image types only; anything else can still be extracted. Slipcase Open is part of Slipcase and is no longer needed."

@@ -7,33 +7,37 @@ decision. §17 lists what is left to implementation.
 
 ## 1. What it is
 
-A minimal companion to the Slipcase CLI and viewer: double-click a `.slpc`, the
-content file opens in whatever application normally handles it, and edits made
-there are written back into the container.
+The part of Slipcase a double-click starts: the content file opens in whatever
+application normally handles it, and edits made there are written back into the
+container.
 
-No flyleaf UI. No container browsing. No preview. The content file, its own
-application, and a write-back path.
+It is a program of its own, installed beside `slipcase-desktop`, the window.
+Its engine is a library the window uses too, for the settings, the lock and the
+session records the two share.
 
-## 2. Why it's separate from Slipcase (the viewer)
+---
 
-`slipcase-desktop` is flyleaf-first and deliberately has no content file
-preview. Its audience is people who care about the flyleaf — one container at a
-time, or, if the inventory mode is ever built, a corpus at a time.
+## 2. Why it is a program apart from the window
 
-There is a second audience with no interest in the flyleaf at all: someone who
-has been sent a `.slpc` and wants the document inside it. For them the viewer is
-a detour, and the alternative is "extract with 7-Zip, open the file."
-`slipcase-open` makes that path direct and, unlike 7-Zip, closes the loop by
-putting edits back.
+Most people who meet a `.slpc` were sent one and want the document inside it.
+For them the flyleaf is a detour, and the alternative is "extract with 7-Zip,
+open the file." `slipcase-open` makes that path direct and, unlike 7-Zip, closes
+the loop by putting edits back. The window is for somebody who wants to read or
+edit the flyleaf, and the two are one product because it is often the same
+person on a different day.
 
-Splitting it out keeps the viewer's scope clean and keeps this tool small enough
-to have no GUI framework at all. Notifications carrying actions cover what it
-has to say, with a tray or menu bar item where the platform has one and the
-command line where it does not (§9).
+They are two programs because their lifetimes differ. A session lasts as long as
+an application might still be editing (§6.2), so what holds it cannot be a
+window somebody closes. Keeping it apart also keeps a window toolkit out of the
+process that decides what may be opened. Notifications with actions cover what
+it has to say, with a tray icon where the platform has one and the command line
+where it does not (§9).
+
+---
 
 ## 3. Non-goals
 
-- Editing or displaying the flyleaf (that is the viewer's job).
+- Editing or displaying the flyleaf (that is the window's job).
 - Rendering a content file's contents (permanently out of scope across the project).
 - Browsing containers, searching, or anything corpus-shaped.
 - Acting as a security boundary (see §11).
@@ -45,42 +49,31 @@ for `.slpc` and `application/vnd.excelano.slipcase+zip` through the platform's
 ordinary mechanism: a ProgID on Windows, an exported UTI on macOS, a
 shared-mime-info type and a desktop entry on Linux.
 
-`slipcase-desktop` claims the same association, so a machine with both installed
-has two products contending for it. That is rarer than it looks, because the
-audiences barely overlap. Someone who wants the flyleaf has no use for the
-content file path, and someone who was sent a document and wants to read it has
-no use for the viewer. The answer is to not engineer around it: the platform
-settles a duplicated association the way it settles every other one, and the
-user can change it once in the platform's own default-application UI. On
-Windows, with both installed as packages and no `UserChoice` set, that means a
-picker: *Keep using this app: Slipcase* above and *Slipcase Open* below it,
-badged New. Windows keeps the incumbent and offers the newcomer rather than
-switching.
+**One product, one association, and what it opens is a setting.** A lone path is
+a double-click, and `double_click` (§10) says whether it opens the content file,
+which is the default, or the flyleaf. The window has the setting as a checkbox.
+A container that cannot be opened because of what is in it goes to the window
+whatever the setting says, because the window has a state for each of those and a
+notification has one sentence.
 
-Two things follow. Each product registers a secondary verb alongside the
-association it claims, "Open content file" here and "View flyleaf" in the
-viewer, so that whichever is not the default is one click away rather than
-unreachable.
+**A verb ignores the setting.** *View flyleaf* and *Open content file* each do
+what they say, so whichever a double-click does not do is still in the menu: on
+Windows as verbs under the ProgID, on Linux as the two entries in Open With.
+`NoDisplay=true` would take an entry out of that list, since an entry carrying it
+answers false to `g_app_info_should_show()`, the predicate GIO documents for menu
+display.
 
-And neither product re-asserts the association at launch or asks to be made the
+**A double-click always does something.** Where the window cannot be started, the
+content file is opened or refused as it would have been.
+
+The product does not re-assert the association at launch or ask to be made the
 default. Registering at install time and accepting the user's override is
-ordinary behavior; a prompt on every start is how two tools sharing an
-extension turn into a support problem.
-
-**On Linux there is no second thing to register.** A desktop entry naming the
-media type is already in the Open With list, so the one entry is both the
-association and the verb, and the work is to keep it visible rather than to add
-anything. `NoDisplay=true` is what would take it out — an entry carrying it
-answers false to `g_app_info_should_show()`, the predicate GIO documents for
-menu display — and hiding it there would leave the non-default product
-unreachable, which is what this section exists to prevent.
-Windows and macOS keep the second registration, since a ProgID verb and a
-bundle's document role are separate declarations there.
+ordinary behavior.
 
 The command line stays a first-class entry point regardless of any of that. It
 makes the tool testable and scriptable with no association registered at all,
-and it is the path the viewer would use if it ever grows a button that hands a
-container over.
+and it is what the window's Open button uses: `open --report`, a hidden flag that
+answers in one line so that the card can say what happened.
 
 ## 5. Flow
 
@@ -756,7 +749,7 @@ platforms, and the container swap is portable too, because
 | Native dialog | Message box | `NSAlert` | **Nothing guaranteed** |
 | IPC front door | Named pipe, ACL by SID | Unix socket, plus `openFile` | Unix socket |
 | Association | ProgID | Exported UTI | shared-mime-info + desktop entry |
-| Secondary verb | `shell\open-content` under the ProgID | Services entry | The one desktop entry (§4) |
+| Verbs | *View flyleaf* and *Open content file* under the ProgID | Not built | Two desktop entries (§4) |
 | Managed policy | Registry `Policies` + ADMX | Root-owned `/etc`; configuration profiles are not built | Root-owned `/etc` |
 
 Structure the differences as a small trait — `launch()`, `propagate_zone()`,
@@ -824,78 +817,42 @@ toolkit on any platform.
 
 ## 14. Where the code lives
 
-Its own repository, holding one binary crate that takes `slpc` as a published
-dependency from crates.io with the `fs` and `provenance` features on. Both are
-needed and neither is default: `fs` is the atomic file placement §7 relies on,
-and `provenance` is the mark carried onto the replacement. `fs` implies
-`provenance` already, so naming both is redundant in the manifest; name them
-both regardless, because this tool uses the second directly and not as a side
-effect of the first.
+A workspace member of `excelano/slipcase-desktop`, holding a library and one
+binary. It takes `slpc` as a published dependency from crates.io with the `fs`
+and `provenance` features on. `fs` is the atomic file placement §7 relies on and
+`provenance` is the mark carried onto the replacement. `fs` implies `provenance`,
+and both are named because this tool uses the second directly.
 
 **The engine does not belong inside `slpc`, and the format is the reason before
 the dependencies are.** `slpc` is the reference implementation of SPEC.md, so
 anything in it reads as part of what a conformant implementation does. SPEC §5
 is careful about what the format takes no position on, and how a content file
-reaches an application sits so far outside that it never needed excluding. Put
-launch policy, session state and a file watcher in there and the format acquires
-opinions about opening content files, which misleads the outside implementer the
-crate exists to serve.
+reaches an application sits far outside that. Put launch policy, session state
+and a file watcher in there and the format acquires opinions about opening
+content files, which misleads the outside implementer the crate exists to serve.
 
-The dependency argument points the same way and is easier to check. `slpc` gates
-`fs` and `provenance` off by default so that a caller who only reads containers
-does not acquire `tempfile` or `xattr`, and both of those features are still
-about the container: placing a container file, carrying a container's mark. The
-engine would add `notify`, `crc32fast`, a registry reader, `objc2` for
-`CFPreferences`, `windows-rs` for `ShellExecuteEx`, and an IPC endpoint. None of
-it is about the container, and the line between the two is already drawn where
-those two features sit.
+**`slpc` has one accessor for this tool**: `content_crc()`, the content member's
+CRC-32, which the ZIP central directory already stores. It is a field of the
+container, so reading it out is the format library's job, and it is what recovery
+compares against rather than keeping a content file digest of its own (§6.3). It
+is a ZIP field and not a claim of fixity.
 
-**`slpc` carries one accessor for this tool**: `content_crc()`, the content
-member's CRC-32, which the ZIP central directory already stores and the `zip`
-crate already surfaces on read. It is a field of the container, so reading it
-out is the format library's job, it costs no dependency, and it is what recovery
-compares against rather than keeping a content file digest of its own (§6.3).
+**The window depends on the library and the library does not depend on the
+window.** What crosses is the settings, the container lock and the session
+records. Opening does not cross: the window starts the program, so the session
+belongs to a process that outlives the window.
 
-The alternative is the engine reading the central directory itself, and it is
-worse on any reading. It duplicates the parsing `slpc` exists to keep in one
-place, and it does that parsing in the crate with no fuzzing harness behind it,
-which is the drift this project is organized against. The cost is a public
-accessor to support, over a field `zip` hands back for free.
-
-Document it as the ZIP field it is rather than a Slipcase one, and disclaim
-fixity in the doc comment. A format library exposing a checksum invites the
-reading SPEC §5 declined to license, and §6.3 is careful about the same thing
-from the other side.
-
-**No middle crate.** The engine is UI-free modules inside the binary crate,
-which is enough to test it headlessly, and a workspace split now would buy
-nothing and add a version to keep in step. The only plausible second consumer is
-the viewer's Open button, and giving the viewer write-back would undo the
-separation §2 exists to make. Promote the engine to a crate when something else
-needs it and not before.
-
-The `slpc-rust` workspace publishes a library and a CLI, and its shape reflects
-that: an MSRV floor inherited from `zip` rather than chosen, a release covering
-a library and a CLI, and a lockfile that another member would populate with
-`windows-rs`, `notify` and a COM dependency tree irrelevant to everyone
-consuming `slpc`. `slipcase-desktop` is already a separate repository, which
-settles the precedent for anything with a UI surface.
-
-Being outside the workspace is also a check the project has nowhere else. The
-in-workspace CLI reaches `slpc` by path, so the crates.io package could be
-broken in ways the workspace cannot see; this tool acquires it the way an
-outside implementer would.
+---
 
 ## 15. Distribution
 
 A store and a package manager serve different people. A store listing is how
 somebody staring at an unopenable `.slpc` finds the thing that opens it; winget,
-apt and a GitHub release serve the person who already knows what this is. That is the
-audience split §2 is built on.
+apt and a GitHub release serve the person who already knows what this is. 
 
-**Windows: the Microsoft Store.** An MSIX process reads an alternate data
+**Windows: the Microsoft Store.** The package holds both programs. An MSIX process reads an alternate data
 stream, so Mark of the Web survives packaging, and MSIX file type registration
-is proven in `slipcase-desktop`. Packaged identity also supplies an
+works. Packaged identity also supplies an
 AppUserModelID, which is what a toast is addressed by (§9). winget
 reaches the same package through its `msstore` source.
 
@@ -903,25 +860,15 @@ One consequence for §10: an MSIX runs no code at install, so the package cannot
 place ADMX/ADML files into `PolicyDefinitions`. Ship those as a separate
 administrator download, which is how Microsoft ships its own.
 
-**macOS: Developer ID with notarization, as a zip attached to each GitHub
-release, and not the Mac App Store.** A sandboxed handover reaches the editor — `slipcase-desktop`'s
-Open button extracts a content file and launches it from inside the sandbox —
-but the in-place swap §7 relies on is refused there, because the grant covers
-the file and not its directory. For a resident tool that is the first of four
-costs. The grant dies with the process, so §6.3's recovery after a restart
-needs a bookmark per session; a path in `argv` carries no grant, so §9's
-command-line floor cannot open a container; and `UNUserNotificationCenter`
-delivers an action to a relaunched bundle rather than to the instance holding
-the session. Every one of those lands in the engine, which §12 keeps to one
-implementation, so shipping outside the store leaves the engine untouched, and Finder's *Search
-App Store* for a `.slpc` is the viewer's to answer. `packaging/macos/README.md`
-carries the rest.
+**macOS is not released from this tree.** `packaging/macos` builds a notarized
+bundle and says why it is not a Mac App Store one: a sandboxed grant covers a
+file and not its directory, so §7's in-place swap is refused, and it ends with
+the process, so §6.3's recovery has nothing to recover with.
 
-**Linux: `cargo-deb` and the Excelano apt repository**, the
-path `slpc-rust` uses, and a `.deb` carries the binary, the desktop
-entry, the shared-mime-info XML, and the root-owned `/etc/slipcase` §10 wants.
-Flatpak stays an option worth taking for §12's document portal rather than a
-distribution requirement.
+**Linux: the `slipcase-desktop` package in the Excelano apt repository**, which
+has both programs, the desktop entries and the root-owned `/etc/slipcase` §10
+wants. Flatpak stays an option worth taking for §12's document portal rather
+than a distribution requirement.
 
 ## 16. Relationship to the Explorer property handler
 

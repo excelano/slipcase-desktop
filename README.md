@@ -4,14 +4,18 @@ A desktop application for [Slipcase](https://slipcaseformat.org) containers.
 
 A `.slpc` file is a ZIP archive holding a content file of any type together with a TOML flyleaf document describing it. The two become one file, so copying, moving, or sending the content file carries its flyleaf along.
 
-Slipcase opens a container, shows what is in it, and hands the content file to whatever application the operating system has registered for it. It makes one too: *New container…* asks for a file and writes a container around it, which the flyleaf editor then fills in. It parses no containers itself: every read, every write, and every verdict comes from [`slpc`](https://github.com/excelano/slpc-rust).
+Double-click a container and the document inside opens in whatever application the operating system has registered for it. Edit it there, save, and the edit is written back into the container. A setting makes a double-click show the flyleaf instead.
 
-The specification lives in [`excelano/slipcase`](https://github.com/excelano/slipcase) and is the authority on the format. <https://slipcaseformat.org> publishes it as pages.
+The window shows the flyleaf and edits it. It makes a container too: *New container…* asks for a file and writes a container around it, which the flyleaf editor then fills in. It parses no containers itself: every read, every write, and every verdict comes from [`slpc`](https://github.com/excelano/slpc-rust).
+
+The window is `slipcase-desktop`. What a double-click starts is `slipcase-open`, installed beside it, which is also a command line. [`slipcase-open/README.md`](slipcase-open/README.md) covers that, and what an administrator can configure.
+
+The specification is in [`excelano/slipcase`](https://github.com/excelano/slipcase) and is the authority on the format. <https://slipcaseformat.org> publishes it as pages.
 
 ## Build
 
 ```
-cargo build --release
+cargo build --release --workspace
 ```
 
 A Rust toolchain is all it needs. Nothing in the dependency tree compiles C.
@@ -21,9 +25,8 @@ A Rust toolchain is all it needs. Nothing in the dependency tree compiles C.
 `https://excelano.com/slipcase-desktop/` is the product page for every platform. What
 follows is the from-source route, which is what this repository is for.
 
-From a clone, `cargo build --release` builds the binary on any platform with a
-Rust toolchain. It opens a container from the command line and does everything
-the packaged application does, but a double-click in a file manager does not
+From a clone, the build above makes both programs, side by side. They do
+everything the packaged application does, but a double-click in a file manager does not
 reach it until the media type and the desktop integration are installed. On
 Linux:
 
@@ -34,11 +37,14 @@ Linux:
 
 `slipcase-common` registers `application/vnd.excelano.slipcase+zip` against
 `*.slpc` and ships the icon a container is drawn with, so a file manager knows
-what a container is; this application's own entry says what opens one. The type is a
+what a container is; the entries installed here say what opens one. The type is a
 separate package because every Slipcase product needs it and only one of them
 can ship it — two packages cannot install the same path.
-`packaging/debian/build-deb.sh` builds the package the Excelano apt repository
+`packaging/debian/build-deb.sh` builds the packages the Excelano apt repository
 ships. `packaging/README.md` has the detail.
+
+The Mac App Store version is the window alone, without write-back, and is not
+built from this tree.
 
 ## Languages
 
@@ -50,9 +56,11 @@ keep them current.
 ## Testing
 
 ```
-cargo test
-cargo clippy --all-targets
+./check.sh
 ```
+
+It runs the `slipcase-open` suite several times at once, because that suite
+watches real directories and event timing moves with load.
 
 The Slipcase conformance corpus is run as a command rather than as a test,
 because it needs a checkout of `excelano/slipcase` with its cases generated:

@@ -1,15 +1,16 @@
 # CLAUDE.md
 
-Slipcase, in two crates. The root package is `slipcase-desktop`, the window. The workspace
-member `slipcase-open/` is the engine and command line that opens a content file in its own
-application and writes edits back. Each has a `DESIGN.md`, and a bare `DESIGN` in a crate's
+Slipcase, one product in two crates and two programs installed side by side. The root package
+is `slipcase-desktop`, the window. The workspace member `slipcase-open/` is the engine and
+command line that opens a content file in its own application and writes edits back; it is
+what a double-click starts. Each has a `DESIGN.md`, and a bare `DESIGN` in a crate's
 source means its own.
 
 ## The window
 
 A desktop application that opens a `.slpc` container, shows its flyleaf as an editable
-tree, hands the content file to whatever the operating system has registered for it, and
-makes a container out of a file a person chooses. Presented as **Slipcase**; the crate and
+tree, starts `slipcase-open` to open the content file, and makes a container out of a file a
+person chooses. Presented as **Slipcase**; the crate and
 the binary are `slipcase-desktop`. It parses no containers: every read, write and verdict
 comes from `slpc` in `excelano/slpc-rust`, and behavior that library lacks goes into that
 library. The flyleaf tree is `flyleaf::render` from `excelano/flyleaf`, called once from
@@ -24,7 +25,7 @@ amends it. `DESIGN.md` here is the authority on the application.
     cargo check --workspace --target x86_64-pc-windows-msvc    # cross-check from Linux
     cargo run --example corpus -- /path/to/slipcase/conformance   # a command, never a test
     ./packaging/linux/check-libraries.sh               # needs a display
-    ./packaging/debian/build-deb.sh
+    ./packaging/debian/build-deb.sh && ./packaging/debian/check-upgrade.sh
     ./packaging/macos/build-app.sh
     powershell -ExecutionPolicy Bypass -File packaging\windows\check-imports.ps1
     ./po/update-po.sh                 # after changing any sentence a person reads
@@ -56,7 +57,7 @@ and a new test is broken deliberately once to watch it fail.
 
 ## slipcase-open
 
-A companion to the `slipcase` CLI and the `slipcase-desktop` viewer. Double-click a
+Double-click a
 `.slpc`, the content file opens in whatever application normally handles it, and edits made
 there are written back into the container. No flyleaf UI, no preview, no container
 browsing. The engine is `src/lib.rs` and its modules, with no dependency on how the tool

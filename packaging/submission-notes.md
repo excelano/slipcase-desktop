@@ -11,10 +11,10 @@ field edited here reaches nobody.
 Partner Center asks once, when `runFullTrust` is first declared, and keeps the
 answer against the product. 500 characters, newlines counted.
 
-> Slipcase Desktop is a full-trust Win32 desktop application packaged as
-> MSIX. It needs this capability to run at all. It opens the container it
-> was launched with, or one chosen through Open, and writes only where a
-> save dialog points. It makes no network connection, needs no broad
+> Slipcase is a full-trust Win32 desktop application packaged as MSIX. It
+> needs this capability to run at all. It opens the container it was
+> launched with, keeps a working copy in its own application data, and
+> writes the container back when that copy is edited. It makes no network connection, needs no broad
 > filesystem access, and uses no device.
 
 ## The answers a form asks
