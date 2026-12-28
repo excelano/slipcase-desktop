@@ -1882,7 +1882,7 @@ mod tests {
         // The standing list shows a flyleaf by its container.
         let mut from: Vec<_> = r.listed().into_iter().map(|l| l.container).collect();
         from.sort();
-        assert_eq!(from, [crashed, opened]);
+        assert_eq!(from, [crashed, opened].map(|c| c.canonicalize().unwrap()));
     }
 
     #[test]
