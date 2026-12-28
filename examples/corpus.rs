@@ -57,6 +57,9 @@ struct Case {
 /// this build cannot check rather than a case that failed.
 const KNOWN: [&str; 4] = ["accept", "reject", "undetermined", "out-of-scope"];
 
+/// Nothing else opens a scratch copy, so this is a lock left held.
+const BUSY: &str = "something else held the lock on a scratch copy";
+
 /// Whether DESIGN.md §6 owes this container a tree past its verdict.
 ///
 /// A conformant container's flyleaf member parsed, so it shows a tree.
@@ -568,7 +571,7 @@ fn swapped(
     report: &mut Report,
 ) -> bool {
     let opened = Opened::open(copy);
-    match opened.save(Some(file)) {
+    match opened.save(Some(file), &copy.with_file_name("locks")) {
         Ok(Saved::Written) => {}
         Ok(Saved::Unchanged) => {
             report.disagree(
@@ -576,6 +579,10 @@ fn swapped(
                 c,
                 "save said nothing had changed",
             );
+            return false;
+        }
+        Ok(Saved::Busy) => {
+            report.disagree("the replacement: not written".to_owned(), c, BUSY);
             return false;
         }
         Ok(Saved::Refused(v)) => {
@@ -716,12 +723,13 @@ fn rename_round_trips(c: &Case, copy: &Path, order_before: &[String], report: &m
         return false;
     }
 
-    match opened.save(None) {
+    match opened.save(None, &copy.with_file_name("locks")) {
         Ok(Saved::Written) => {}
         Ok(other) => {
             let said = match other {
                 Saved::Unchanged => "a rename reported nothing to do".to_owned(),
                 Saved::Refused(v) => format!("what was written did not validate: {v}"),
+                Saved::Busy => BUSY.to_owned(),
                 Saved::Written => unreachable!(),
             };
             report.disagree("the rename: not written".to_owned(), c, &said);
@@ -774,7 +782,7 @@ fn unedited_writes_nothing(c: &Case, copy: &Path, untouched: &Opened, report: &m
         return false;
     };
 
-    match untouched.save(None) {
+    match untouched.save(None, &copy.with_file_name("locks")) {
         Ok(Saved::Unchanged) => {}
         Ok(_) => {
             report.disagree(
@@ -829,7 +837,7 @@ fn edited_round_trips(c: &Case, copy: &Path, order_before: &[String], report: &m
         return false;
     }
 
-    match edited.save(None) {
+    match edited.save(None, &copy.with_file_name("locks")) {
         Ok(Saved::Written) => {}
         Ok(Saved::Unchanged) => {
             report.disagree(
@@ -837,6 +845,10 @@ fn edited_round_trips(c: &Case, copy: &Path, order_before: &[String], report: &m
                 c,
                 "a key was added and the save reported nothing to do",
             );
+            return false;
+        }
+        Ok(Saved::Busy) => {
+            report.disagree("the rewrite: not written".to_owned(), c, BUSY);
             return false;
         }
         Ok(Saved::Refused(v)) => {

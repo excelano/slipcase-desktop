@@ -32,6 +32,7 @@ use crate::present::{Answer, Choice, Question, Report};
 use crate::recover;
 use crate::session::{self, Session};
 use crate::table::Table;
+use crate::writeback;
 
 /// How long the loop waits for a request before going round to pump.
 const TICK: Duration = Duration::from_millis(250);
@@ -181,7 +182,7 @@ impl Resident {
     fn put_it_back(&mut self, mut session: Session, outside: &Outside<'_>) {
         let name = slpc::display_name(&session.record().content_name).into_owned();
         let into = slpc::display_path(&session.record().container);
-        match crate::writeback::write_back(&mut session) {
+        match writeback::write_back(&mut session) {
             Ok(()) => {
                 outside.report(
                     &Report::ordinary(fill(
@@ -639,6 +640,14 @@ impl Resident {
                 // close at the user's hand, and a save that did not land is the
                 // thing they most need to know did not.
                 Err(e) => {
+                    let id = id_of(open.session());
+                    // Tried again every turn, so said once and left standing.
+                    let standing = format!("writeback:{id}");
+                    if matches!(e, writeback::Error::Busy)
+                        && self.troubles.iter().any(|t| t.id == standing)
+                    {
+                        continue;
+                    }
                     let name =
                         slpc::display_name(&open.session().record().content_name).into_owned();
                     outside.report(
@@ -648,7 +657,7 @@ impl Resident {
                         ))
                         .and(e.to_string()),
                     );
-                    failed.push((id_of(open.session()), name));
+                    failed.push((id, name));
                 }
             }
         }
@@ -803,7 +812,7 @@ impl Resident {
         // Owned, because what follows moves the session out from under it.
         let name = slpc::display_name(&pending.session.record().content_name).into_owned();
         match answer.choice {
-            Choice::WriteBack => match crate::writeback::write_back(&mut pending.session) {
+            Choice::WriteBack => match writeback::write_back(&mut pending.session) {
                 Ok(()) => {
                     outside.report(&Report::ordinary(fill(
                         t("{name} written back to {container}."),
@@ -1698,6 +1707,33 @@ mod tests {
             "the process has to stay for the watch to be worth anything"
         );
         assert_eq!(session::scan(&root).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_container_another_program_is_writing_is_reported_once() {
+        // The write-back is tried again on every turn, and a turn is a quarter
+        // of a second.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let w = World::new();
+        let mut r = Resident::new(&root);
+        ok(r.handle(opening(c.clone()), &w.outside()));
+
+        let held = crate::lock::acquire(&crate::lock::dir(&root), &c, Duration::ZERO)
+            .unwrap()
+            .unwrap();
+        let content = session::scan(&root).unwrap()[0].content_path();
+        fs::write(content, b"edited").unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        r.turn(&w.outside());
+        r.turn(&w.outside());
+        assert_eq!(w.channel.reports().len(), 1, "{}", w.channel.said());
+        assert_eq!(r.troubles().len(), 1);
+
+        drop(held);
+        r.turn(&w.outside());
+        assert!(r.troubles().is_empty(), "the save landed");
     }
 
     #[test]

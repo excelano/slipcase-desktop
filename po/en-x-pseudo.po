@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-09-21 22:18-0500\n"
+"POT-Creation-Date: 2026-12-28 13:12-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: none\n"
@@ -18,160 +18,166 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/lib.rs:420 src/lib.rs:564
+#: src/lib.rs:428 src/lib.rs:575
 msgid "{file} has a name that is not UTF-8, and content.file is a TOML string"
 msgstr ""
 "[{file} häš ä ñämé thät íš ñöt ÜTF-8, äñd cöñtéñt.fílé íš ä TÖML štríñg "
 "·····························]"
 
-#: src/lib.rs:571
+#: src/lib.rs:582
 msgid "{name} cannot be a content file's name: {reason}"
 msgstr ""
 "[{name} cäññöt bé ä cöñtéñt fílé'š ñämé: {reason} ····················]"
 
-#: src/lib.rs:642
+#: src/lib.rs:656
 msgid "{n} byte"
 msgid_plural "{n} bytes"
 msgstr[0] "[{n} byté ····]"
 msgstr[1] "[{n} bytéš ····]"
 
-#: src/lib.rs:661
+#: src/lib.rs:675
 msgid "{size} {unit} ({n} bytes)"
 msgstr "[{size} {unit} ({n} bytéš) ···········]"
 
-#: src/lib.rs:756
+#: src/lib.rs:770
 msgid "cannot be read: {reason}"
 msgstr "[cäññöt bé réäd: {reason} ··········]"
 
-#: src/main.rs:669 src/main.rs:1142
+#: src/main.rs:660 src/main.rs:1153
 msgid "Open a container…"
 msgstr "[Öpéñ ä cöñtäíñér… ········]"
 
-#: src/main.rs:670 src/main.rs:1143
+#: src/main.rs:661 src/main.rs:1154
 msgid "New container…"
 msgstr "[Néw cöñtäíñér… ·······]"
 
-#: src/main.rs:674
+#: src/main.rs:665
 msgid "Save"
 msgstr "[Sävé ··]"
 
-#: src/main.rs:675 src/main.rs:1388
+#: src/main.rs:666 src/main.rs:1409
 msgid "Undo"
 msgstr "[Üñdö ··]"
 
-#: src/main.rs:676
+#: src/main.rs:667
 msgid "Redo"
 msgstr "[Rédö ··]"
 
-#: src/main.rs:678
+#: src/main.rs:669
 msgid "edited"
 msgstr "[édítéd ···]"
 
-#: src/main.rs:707
+#: src/main.rs:700
 msgid "Saved."
 msgstr "[Sävéd. ···]"
 
-#: src/main.rs:711
+#: src/main.rs:704
 msgid "Nothing had changed, so nothing was written."
 msgstr "[Nöthíñg häd chäñgéd, šö ñöthíñg wäš wríttéñ. ··················]"
 
-#: src/main.rs:716
+#: src/main.rs:709
 msgid "Not saved. What was written did not read back conformant: {verdict}"
 msgstr ""
 "[Nöt šävéd. Whät wäš wríttéñ díd ñöt réäd bäck cöñförmäñt: {verdict} "
 "···························]"
 
-#: src/main.rs:722
+#: src/main.rs:715
+msgid "Not saved: another program is writing to this container. Try again."
+msgstr ""
+"[Nöt šävéd: äñöthér prögräm íš wrítíñg tö thíš cöñtäíñér. Try ägäíñ. "
+"···························]"
+
+#: src/main.rs:720
 msgid "Not saved: {reason}"
 msgstr "[Nöt šävéd: {reason} ········]"
 
-#: src/main.rs:764
+#: src/main.rs:765
 msgid "the extraction stopped without saying why"
 msgstr "[thé éxträctíöñ štöppéd wíthöüt šäyíñg why ·················]"
 
-#: src/main.rs:779
+#: src/main.rs:780
 msgid "the container was not made, and nothing said why"
 msgstr ""
 "[thé cöñtäíñér wäš ñöt mädé, äñd ñöthíñg šäíd why ····················]"
 
-#: src/main.rs:798
+#: src/main.rs:799
 msgid "Made."
 msgstr "[Mädé. ···]"
 
-#: src/main.rs:808
+#: src/main.rs:809
 msgid ""
 "Made. Where the content file came from could not be carried onto it: {reason}"
 msgstr ""
 "[Mädé. Whéré thé cöñtéñt fílé cämé fröm cöüld ñöt bé cärríéd öñtö ít: "
 "{reason} ·······························]"
 
-#: src/main.rs:817 src/main.rs:1412
+#: src/main.rs:818 src/main.rs:1433
 msgid "Stopped. Nothing was left behind."
 msgstr "[Stöppéd. Nöthíñg wäš léft béhíñd. ··············]"
 
-#: src/main.rs:850
+#: src/main.rs:856
 msgid "Not made. What was written did not read back conformant: {verdict}"
 msgstr ""
 "[Nöt mädé. Whät wäš wríttéñ díd ñöt réäd bäck cöñförmäñt: {verdict} "
 "···························]"
 
-#: src/main.rs:854
+#: src/main.rs:860
 msgid "Not made: {reason}"
 msgstr "[Nöt mädé: {reason} ········]"
 
-#: src/main.rs:905
+#: src/main.rs:910
 msgid "{file} was extracted, and the system would not open it: {reason}"
 msgstr ""
 "[{file} wäš éxträctéd, äñd thé šyštém wöüld ñöt öpéñ ít: {reason} "
 "··························]"
 
-#: src/main.rs:993
+#: src/main.rs:998
 msgid "Open a container"
 msgstr "[Öpéñ ä cöñtäíñér ·······]"
 
-#: src/main.rs:994 src/main.rs:1003
+#: src/main.rs:999 src/main.rs:1008
 msgid "slipcases"
 msgstr "[šlípcäšéš ····]"
 
-#: src/main.rs:995 src/main.rs:1004
+#: src/main.rs:1000 src/main.rs:1009
 msgid "All files"
 msgstr "[Åll fíléš ····]"
 
-#: src/main.rs:998
+#: src/main.rs:1003
 msgid "Extract the content file to"
 msgstr "[Éxträct thé cöñtéñt fílé tö ···········]"
 
-#: src/main.rs:999
+#: src/main.rs:1004
 msgid "Replace the content file with"
 msgstr "[Répläcé thé cöñtéñt fílé wíth ············]"
 
-#: src/main.rs:1000
+#: src/main.rs:1005
 msgid "Make a container out of"
 msgstr "[Mäké ä cöñtäíñér öüt öf ··········]"
 
-#: src/main.rs:1002
+#: src/main.rs:1007
 msgid "Write the container to"
 msgstr "[Wríté thé cöñtäíñér tö ·········]"
 
-#: src/main.rs:1182
+#: src/main.rs:1198
 msgid "Open a container to see what is in it, or make one out of a file."
 msgstr ""
 "[Öpéñ ä cöñtäíñér tö šéé whät íš íñ ít, ör mäké öñé öüt öf ä fílé. "
 "···························]"
 
-#: src/main.rs:1239
+#: src/main.rs:1260
 msgid "Stop"
 msgstr "[Stöp ··]"
 
-#: src/main.rs:1279
+#: src/main.rs:1300
 msgid "Opens with {application}"
 msgstr "[Öpéñš wíth {application} ··········]"
 
-#: src/main.rs:1286
+#: src/main.rs:1307
 msgid "Cannot be opened here: {reason}"
 msgstr "[Cäññöt bé öpéñéd héré: {reason} ·············]"
 
-#: src/main.rs:1302
+#: src/main.rs:1323
 msgid ""
 "The content file is an executable file; the extracted copy will not be "
 "executable."
@@ -179,42 +185,42 @@ msgstr ""
 "[Thé cöñtéñt fílé íš äñ éxécütäblé fílé; thé éxträctéd cöpy wíll ñöt bé "
 "éxécütäblé. ·································]"
 
-#: src/main.rs:1318
+#: src/main.rs:1339
 msgid ""
 "This container arrived from elsewhere, and the content file will carry that."
 msgstr ""
 "[Thíš cöñtäíñér ärrívéd fröm élšéwhéré, äñd thé cöñtéñt fílé wíll cärry "
 "thät. ·······························]"
 
-#: src/main.rs:1336
+#: src/main.rs:1357
 msgid "Cancel"
 msgstr "[Cäñcél ···]"
 
-#: src/main.rs:1343
+#: src/main.rs:1364
 msgid "Open"
 msgstr "[Öpéñ ··]"
 
-#: src/main.rs:1344
+#: src/main.rs:1365
 msgid "Extract…"
 msgstr "[Éxträct… ·····]"
 
-#: src/main.rs:1345
+#: src/main.rs:1366
 msgid "Replace…"
 msgstr "[Répläcé… ·····]"
 
-#: src/main.rs:1381
+#: src/main.rs:1402
 msgid "Will be replaced by {file} when this is saved."
 msgstr "[Wíll bé répläcéd by {file} whéñ thíš íš šävéd. ···················]"
 
-#: src/main.rs:1402
+#: src/main.rs:1423
 msgid "Extracted to {file}"
 msgstr "[Éxträctéd tö {file} ········]"
 
-#: src/main.rs:1456
+#: src/main.rs:1475
 msgid "no temporary directory to extract into: {reason}"
 msgstr ""
 "[ñö témpöräry díréctöry tö éxträct íñtö: {reason} ····················]"
 
-#: src/main.rs:1467
+#: src/main.rs:1486
 msgid "no temporary directory to extract into"
 msgstr "[ñö témpöräry díréctöry tö éxträct íñtö ················]"

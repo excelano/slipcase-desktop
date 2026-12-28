@@ -36,6 +36,7 @@ use slipcase_desktop::{
     create, extract, extract_at, why_not_a_content_file, Content, Created, Extracted, Opened,
     RequiredKeys, Saved, Watch,
 };
+use slipcase_open::lock;
 
 /// The window's identity to the desktop environment.
 ///
@@ -690,7 +691,9 @@ impl App {
             return;
         };
         let path = opened.path.clone();
-        let outcome = opened.save(self.replacing.as_deref());
+        let outcome = slipcase_open::session::default_root()
+            .map_err(slpc::Error::Io)
+            .and_then(|root| opened.save(self.replacing.as_deref(), &lock::dir(&root)));
 
         let said = match &outcome {
             Ok(Saved::Written) => Said {
@@ -706,6 +709,11 @@ impl App {
                     t("Not saved. What was written did not read back conformant: {verdict}"),
                     &[("verdict", &v.to_string())],
                 ),
+                wrong: true,
+            },
+            Ok(Saved::Busy) => Said {
+                text: t("Not saved: another program is writing to this container. Try again.")
+                    .to_owned(),
                 wrong: true,
             },
             Err(e) => Said {

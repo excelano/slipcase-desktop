@@ -31,6 +31,8 @@ name = "slipcase-desktop"
 path = "src/main.rs"
 
 [dependencies]
+# The engine: policy, sessions and the write-back.
+slipcase-open = { path = "slipcase-open" }
 # The `fs` feature is the library's file-placement half. `Destination`, which
 # DESIGN.md §5 writes edited flyleaf back through, is behind it and is
 # compiled out without it.

@@ -3160,6 +3160,7 @@ dependencies = [
  "portal-theme",
  "potext",
  "rfd",
+ "slipcase-open",
  "slpc",
  "tempfile",
  "windows-registry",

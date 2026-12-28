@@ -41,6 +41,7 @@ pub mod extract;
 pub mod flow;
 pub mod identity;
 pub mod ipc;
+pub mod lock;
 pub mod outside;
 pub mod platform;
 pub mod policy;

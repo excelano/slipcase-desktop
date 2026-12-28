@@ -459,7 +459,7 @@ fn seconds_since_epoch() -> u64 {
 }
 
 /// Create a directory and its parents, owner-only.
-fn create_private_dir_all(at: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir_all(at: &Path) -> io::Result<()> {
     fs::create_dir_all(at)?;
     private(at)
 }

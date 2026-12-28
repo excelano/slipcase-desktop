@@ -283,7 +283,7 @@ fn saving_an_edit_keeps_where_the_container_came_from() {
         .tree_mut()
         .insert("title", slpc::toml_edit::value("edited"));
     assert!(matches!(
-        opened.save(None).expect("saves"),
+        opened.save(None, &dir.path().join("locks")).expect("saves"),
         slipcase_desktop::Saved::Written
     ));
 

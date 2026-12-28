@@ -29,6 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use flyleaf::flyleaf_core::Document;
+use slipcase_open::lock;
 use slpc::Verdict;
 
 use i18n::{fill, t, tn};
@@ -551,6 +552,9 @@ pub enum Saved {
     /// What was written did not read back as a conformant container, so nothing
     /// was replaced and what is on disk is untouched.
     Refused(Verdict),
+    /// Another program was writing the container and did not finish in time, so
+    /// nothing was written.
+    Busy,
 }
 
 /// Why a chosen file cannot become a content file, where it cannot.
@@ -798,7 +802,7 @@ impl Opened {
     /// the replacement content file, or writing the result. A replacement that
     /// reads back as anything but conformant is [`Saved::Refused`] rather than
     /// an error: nothing failed, and nothing was replaced.
-    pub fn save(&self, replacing: Option<&Path>) -> slpc::Result<Saved> {
+    pub fn save(&self, replacing: Option<&Path>, locks: &Path) -> slpc::Result<Saved> {
         let Some(document) = &self.flyleaf else {
             return Ok(Saved::Unchanged);
         };
@@ -806,6 +810,12 @@ impl Opened {
         if !edited && replacing.is_none() {
             return Ok(Saved::Unchanged);
         }
+
+        // Held from the reread to the rename, so a content file written back in
+        // between is not lost under this save.
+        let Some(_lock) = lock::acquire(locks, &self.path, lock::WAIT)? else {
+            return Ok(Saved::Busy);
+        };
 
         let mut destination = staging::Staged::over(&self.path)?;
         {
@@ -1444,7 +1454,7 @@ aaa = \"written second\"
         let opened = Opened::open(&path);
         assert!(!opened.flyleaf_edited());
         assert!(matches!(
-            opened.save(None).expect("saves"),
+            opened.save(None, &dir.path().join("locks")).expect("saves"),
             Saved::Unchanged
         ));
 
@@ -1479,7 +1489,7 @@ aaa = \"written second\"
         assert_eq!(opened.verdict_word(), "accept");
         assert!(!opened.flyleaf_edited(), "a mark is not an edit");
         assert!(matches!(
-            opened.save(None).expect("saves"),
+            opened.save(None, &dir.path().join("locks")).expect("saves"),
             Saved::Unchanged
         ));
 
@@ -1504,7 +1514,10 @@ aaa = \"written second\"
         );
 
         assert!(opened.flyleaf_edited());
-        assert!(matches!(opened.save(None).expect("saves"), Saved::Written));
+        assert!(matches!(
+            opened.save(None, &dir.path().join("locks")).expect("saves"),
+            Saved::Written
+        ));
 
         let again = Opened::open(&path);
         assert_eq!(again.verdict_word(), "accept");
@@ -1651,7 +1664,9 @@ mod replacement_tests {
         let opened = Opened::open(&container);
         assert!(!opened.flyleaf_edited(), "nothing was typed into it");
         assert!(matches!(
-            opened.save(Some(&chosen)).expect("saves"),
+            opened
+                .save(Some(&chosen), &dir.path().join("locks"))
+                .expect("saves"),
             Saved::Written
         ));
 
@@ -1721,7 +1736,9 @@ mod replacement_tests {
         let opened = Opened::open(&container);
         assert!(!opened.flyleaf_edited());
         assert!(matches!(
-            opened.save(Some(&chosen)).expect("saves"),
+            opened
+                .save(Some(&chosen), &dir.path().join("locks"))
+                .expect("saves"),
             Saved::Written
         ));
 
@@ -1768,7 +1785,9 @@ mod replacement_tests {
         );
         assert!(opened.flyleaf_edited());
         assert!(matches!(
-            opened.save(Some(&chosen)).expect("saves"),
+            opened
+                .save(Some(&chosen), &dir.path().join("locks"))
+                .expect("saves"),
             Saved::Written
         ));
 
@@ -1797,7 +1816,7 @@ mod replacement_tests {
 
         let opened = Opened::open(&container);
         assert!(matches!(
-            opened.save(None).expect("saves"),
+            opened.save(None, &dir.path().join("locks")).expect("saves"),
             Saved::Unchanged
         ));
 

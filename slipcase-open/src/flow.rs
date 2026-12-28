@@ -93,6 +93,9 @@ pub struct Opened {
     /// onto the content file.
     pub mark: slpc::provenance::Mark,
     saw_content_change: bool,
+    /// Whether a save found another program writing the container. The save has
+    /// spent its events, so the next pump has nothing else to tell it.
+    owed: bool,
 }
 
 /// What closing a session did.
@@ -266,6 +269,7 @@ pub fn open(root: &Path, container_path: &Path, outside: &Outside<'_>) -> Result
         watch,
         mark,
         saw_content_change: false,
+        owed: false,
     })
 }
 
@@ -357,10 +361,11 @@ impl Opened {
                 content_changed = true;
             }
         }
-        if !content_changed {
+        if content_changed {
+            self.saw_content_change = true;
+        } else if !self.owed {
             return Ok(false);
         }
-        self.saw_content_change = true;
         self.save_if_changed()
     }
 
@@ -387,6 +392,7 @@ impl Opened {
     ///
     /// Where the write-back failed, or cannot be attempted at all.
     pub fn save_if_changed(&mut self) -> Result<bool, writeback::Error> {
+        self.owed = false;
         match recover::state(&self.session) {
             // Nothing to write, and nothing wrong.
             recover::State::Unchanged | recover::State::NothingExtracted => Ok(false),
@@ -394,8 +400,9 @@ impl Opened {
             // reach its container. `write_back` refuses the ones it must and
             // names the reason.
             _ => {
-                writeback::write_back(&mut self.session)?;
-                Ok(true)
+                let written = writeback::write_back(&mut self.session);
+                self.owed = matches!(written, Err(writeback::Error::Busy));
+                written.map(|()| true)
             }
         }
     }
@@ -563,6 +570,38 @@ mod tests {
         let mut got = Vec::new();
         std::io::copy(&mut back.content().unwrap(), &mut got).unwrap();
         assert_eq!(got, b"edited in place");
+    }
+
+    #[test]
+    fn a_write_back_that_could_not_get_the_lock_is_tried_again() {
+        // A pump acts on an event, and the save that was refused has already
+        // spent its events. Without a note that it is owed, the edit waits for
+        // the next save or the close.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"first");
+        let mut o = open(
+            &root,
+            &c,
+            &Outside::new(&Default_, &Recording::default(), &Silent),
+        )
+        .unwrap();
+
+        let held = crate::lock::acquire(&crate::lock::dir(&root), &c, Duration::from_secs(1))
+            .unwrap()
+            .unwrap();
+        fs::write(o.content_path(), b"edited").unwrap();
+        // Long enough for every event the save produced to be waiting, so the
+        // refused write-back spends them all.
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(matches!(o.pump(), Err(writeback::Error::Busy)));
+
+        drop(held);
+        assert!(o.pump().unwrap(), "the edit was not tried again");
+        let mut got = Vec::new();
+        let mut back = slpc::Container::open(&c).unwrap();
+        std::io::copy(&mut back.content().unwrap(), &mut got).unwrap();
+        assert_eq!(got, b"edited");
     }
 
     #[test]

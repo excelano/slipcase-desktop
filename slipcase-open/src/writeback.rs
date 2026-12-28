@@ -41,6 +41,7 @@ use std::fs::File;
 
 use slpc::Destination;
 
+use crate::lock;
 use crate::session::Session;
 
 /// Why an edit did not reach the container.
@@ -65,6 +66,9 @@ pub enum Error {
         /// What the file at that path says now.
         found: String,
     },
+    /// Another program was writing this container and did not finish in time.
+    /// Nothing was changed, and the session tries again.
+    Busy,
     /// The repack itself failed. Nothing was replaced.
     Repack(slpc::Error),
     /// What the repack produced was not a conformant container, so it was not
@@ -87,6 +91,7 @@ impl fmt::Display for Error {
                 "the container now holds {found} rather than {recorded}, so this is not the \
                  container this session was opened against. Nothing was changed."
             ),
+            Self::Busy => f.write_str("another program is writing to the container"),
             Self::Repack(e) => write!(f, "the container could not be rebuilt: {e}"),
             Self::WouldNotBeConformant(v) => write!(
                 f,
@@ -117,6 +122,13 @@ pub fn write_back(session: &mut Session) -> Result<(), Error> {
     let content_path = session.content_path();
 
     let edited = File::open(&content_path).map_err(Error::Content)?;
+
+    // Held from the first read to the rename, so a flyleaf the window saves in
+    // between is not lost under this one.
+    let root = session.dir().parent().unwrap_or(session.dir());
+    let _lock = lock::acquire(&lock::dir(root), &container, lock::WAIT)
+        .map_err(Error::Container)?
+        .ok_or(Error::Busy)?;
 
     // Asked before anything is written. A different container at the recorded
     // path is not a container to repack into: the content file would be
@@ -290,7 +302,7 @@ mod tests {
         let beside: Vec<_> = fs::read_dir(tmp.path())
             .unwrap()
             .map(|e| e.unwrap().file_name())
-            .filter(|n| n != "sessions")
+            .filter(|n| n != "sessions" && n != "locks")
             .collect();
         assert_eq!(beside, ["report.pdf.slpc"]);
     }
