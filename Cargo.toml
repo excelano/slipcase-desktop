@@ -1,9 +1,7 @@
-[package]
-name = "slipcase-desktop"
-description = "Open a Slipcase container, read its flyleaf, and hand the content file to the application the system has registered for it"
-publish = false
-homepage = "https://excelano.com/slipcase-desktop/"
-readme = "README.md"
+[workspace]
+members = ["slipcase-open"]
+
+[workspace.package]
 version = "0.3.2"
 edition = "2021"
 authors = ["David M. Anderson"]
@@ -14,6 +12,19 @@ repository = "https://github.com/excelano/slipcase-desktop"
 # whenever egui raises its own, so measure rather than trust this line.
 # DESIGN.md §2.
 rust-version = "1.95"
+
+[package]
+name = "slipcase-desktop"
+description = "Open a Slipcase container, read its flyleaf, and hand the content file to the application the system has registered for it"
+publish = false
+homepage = "https://excelano.com/slipcase-desktop/"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
 
 [[bin]]
 name = "slipcase-desktop"

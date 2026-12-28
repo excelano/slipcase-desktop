@@ -256,7 +256,7 @@ if (-not (Test-Path $sh)) { $sh = Join-Path $gitRoot 'usr\bin\sh.exe' }
 if (-not (Test-Path $sh)) {
     Refuse "no shell found beside $($git.Source) - version.sh is POSIX sh and needs the one Git for Windows installs"
 }
-$versionScript = (Join-Path $here '..\version.sh').Replace('\', '/')
+$versionScript = (Join-Path $here '..\..\..\packaging\version.sh').Replace('\', '/')
 $version = & $sh $versionScript
 if ($LASTEXITCODE -ne 0 -or -not $version) { Refuse 'version.sh would not answer' }
 $version = ($version | Select-Object -First 1).Trim()
