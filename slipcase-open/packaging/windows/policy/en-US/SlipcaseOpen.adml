@@ -27,6 +27,7 @@
     <stringTable>
 
       <string id="SUPPORTED_SlipcaseOpen_0_1_4">Slipcase Open 0.1.4 or later</string>
+      <string id="SUPPORTED_Slipcase_0_4_0">Slipcase 0.4.0 or later</string>
 
       <string id="Cat_Excelano">Excelano</string>
       <string id="Cat_Slipcase">Slipcase</string>
@@ -90,10 +91,24 @@ Neither setting can silence a question: anything the application cannot decide f
 
 If you do not configure this policy, Important applies.</string>
 
+      <string id="DoubleClick">What a double-click opens</string>
+      <string id="DoubleClick_Help">Controls what happens when a person double-clicks a .slpc container.
+
+Content file, the default, opens the content file in the application registered for its type, and writes edits back into the container.
+
+Flyleaf window opens the container in the Slipcase window, which shows its flyleaf. The content file can be opened from there.
+
+If you enable this policy, the person cannot change the choice in the Slipcase window. If you disable or do not configure it, they can, and Content file applies until they do.
+
+Neither choice changes which content file types may be opened.</string>
+
       <string id="Mode_Replace">Replace the built-in set</string>
       <string id="Mode_Append">Add to the built-in set</string>
       <string id="Notify_Important">Important — warnings, failures and questions</string>
       <string id="Notify_Everything">Everything, including each save</string>
+
+      <string id="DoubleClick_Content">Content file</string>
+      <string id="DoubleClick_Flyleaf">Flyleaf window</string>
 
     </stringTable>
 
@@ -113,6 +128,10 @@ If you do not configure this policy, Important applies.</string>
 
       <presentation id="Notify">
         <dropdownList refId="notify" noSort="true" defaultItem="0">Report:</dropdownList>
+      </presentation>
+
+      <presentation id="DoubleClick">
+        <dropdownList refId="double_click" noSort="true" defaultItem="0">Open:</dropdownList>
       </presentation>
 
     </presentationTable>

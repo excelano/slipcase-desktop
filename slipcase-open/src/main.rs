@@ -49,7 +49,7 @@ use slipcase_open::platform::Host;
 use slipcase_open::policy;
 use slipcase_open::present::{self, Channel, Report};
 use slipcase_open::resident::{self, Resident};
-use slipcase_open::{recover, session};
+use slipcase_open::{recover, session, window};
 
 /// Open the content file of a Slipcase container in its own application, and
 /// write edits back into the container.
@@ -80,14 +80,12 @@ slipcase-open(1)."
 struct Cli {
     #[command(subcommand)]
     verb: Option<Verb>,
-    /// A container to open, for an invocation that names no verb.
+    /// A container somebody double-clicked, for an invocation that names no
+    /// verb.
     ///
-    /// **The association is why this exists.** DESIGN §4 wants a double-click,
-    /// and on Windows a packaged handler is launched with the file path and
-    /// nothing else — there is no place in a manifest to put a verb in front of
-    /// it, the way `Exec=slipcase-open open %f` does in the desktop entry. So a
-    /// lone path means `open`, which is also what every other document handler
-    /// does and is no worse a command line for it.
+    /// Opens what the `double_click` setting says. On Windows a packaged
+    /// handler is launched with the path and nothing else, so there is nowhere
+    /// to put a verb in front of it, and the desktop entry does the same.
     container: Option<PathBuf>,
 }
 
@@ -95,6 +93,8 @@ struct Cli {
 enum Verb {
     /// Open a container's content file and watch for edits.
     Open(Open),
+    /// Show a container's flyleaf in the window.
+    View(View),
     /// List the sessions on this machine and what became of each.
     Sessions,
     /// Close an open session, writing back what it has.
@@ -113,6 +113,12 @@ struct Open {
     /// the reason. For the window, which starts this and is not a terminal.
     #[arg(long, hide = true)]
     report: bool,
+}
+
+#[derive(Args)]
+struct View {
+    /// The container to show.
+    container: PathBuf,
 }
 
 #[derive(Args)]
@@ -180,6 +186,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     // A verb, or a bare path meaning `open`, or neither — and neither is what
     // clap used to refuse for us, so it is refused here in the same shape.
+    let double_clicked = cli.verb.is_none();
     let verb = match (cli.verb, cli.container) {
         (Some(verb), _) => Some(verb),
         (None, Some(container)) => Some(Verb::Open(Open {
@@ -204,7 +211,18 @@ fn main() -> ExitCode {
         let root = session::default_root()?;
         let door = endpoint::path()?;
         match verb {
+            // Where the window will not start, the content file is opened, or
+            // refused, as it would have been: a double-click does something.
+            Some(Verb::Open(a))
+                if double_clicked
+                    && belongs_in_the_window(&a.container)
+                    && window::show(Some(&a.container)).is_ok() =>
+            {
+                Ok(())
+            }
             Some(Verb::Open(a)) => open(&root, &door, &a),
+            Some(Verb::View(a)) => window::show(Some(&a.container))
+                .map_err(|e| format!("the window could not be started: {e}").into()),
             Some(Verb::Sessions) => sessions(&root, &door),
             Some(Verb::Close(a)) => close(&door, &a),
             Some(Verb::Recover(a)) => recover_one(&root, &door, &a),
@@ -224,6 +242,21 @@ fn main() -> ExitCode {
             }
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Whether a double-click on this container is for the window: because the
+/// settings say so, or because there is something wrong with the container,
+/// which the window has a state for and a notification has one sentence for.
+///
+/// Settings that cannot be read say neither, and the open refuses with why.
+fn belongs_in_the_window(container: &Path) -> bool {
+    match policy::resolve(&policy::for_this_platform()) {
+        Err(_) => false,
+        Ok(effective) if effective.double_click == policy::DoubleClick::Flyleaf => {
+            container.is_file()
+        }
+        Ok(_) => slpc::Container::open(container).is_err_and(|e| !matches!(e, slpc::Error::Io(_))),
     }
 }
 
@@ -655,6 +688,11 @@ fn settings(root: &Path, door: &Path) -> Fallible {
         } else {
             "as the content file is saved"
         }
+    );
+    println!(
+        "  {:<14}  {}",
+        "double-click",
+        effective.double_click.word()
     );
     println!();
 

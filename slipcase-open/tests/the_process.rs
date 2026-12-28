@@ -151,15 +151,34 @@ impl Alone {
 /// the content file in whatever is registered for it.
 #[cfg(unix)]
 fn an_inert_launcher(bin: &Path) {
-    use std::os::unix::fs::PermissionsExt;
     let name = if cfg!(target_os = "macos") {
         "open"
     } else {
         "xdg-open"
     };
-    let stub = bin.join(name);
-    std::fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
-    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&bin.join(name), "exit 0");
+}
+
+/// Put a copy of `from` at `to` that can be run at once.
+///
+/// Copied by another process. A file this one had open for writing is held open
+/// by whatever a neighbouring test forks at that moment, and Linux will not run
+/// a file somebody can still write to: `Text file busy`, one run in several.
+#[cfg(unix)]
+fn install(from: &Path, to: &Path) {
+    let copied = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .args([from, to])
+        .status()
+        .unwrap();
+    assert!(copied.success());
+}
+
+#[cfg(unix)]
+fn script(at: &Path, body: &str) {
+    let written = at.with_extension("source");
+    std::fs::write(&written, format!("#!/bin/sh\n{body}\n")).unwrap();
+    install(&written, at);
 }
 
 /// `PATH` with `bin` ahead of everything the machine has.
@@ -456,4 +475,169 @@ fn a_reported_open_reaches_a_running_instance() {
     assert_eq!(up, "ok\n");
     assert_eq!(String::from_utf8_lossy(&handed.stdout), "ok\n");
     assert_eq!(open, 2);
+}
+
+/// The program with a stand-in for the window beside it, which writes down the
+/// arguments it was given, each ended by a NUL.
+#[cfg(unix)]
+struct Paired {
+    world: Alone,
+}
+
+#[cfg(unix)]
+impl Paired {
+    fn new() -> Self {
+        let world = Alone::new();
+        let beside = world.path().join("installed");
+        std::fs::create_dir(&beside).unwrap();
+        install(
+            Path::new(env!("CARGO_BIN_EXE_slipcase-open")),
+            &beside.join("slipcase-open"),
+        );
+        let shown = world.path().join("shown");
+        script(
+            &beside.join("slipcase-desktop"),
+            &format!(
+                "printf '%s\\0' \"$@\" > '{0}.part'\nmv '{0}.part' '{0}'",
+                shown.display()
+            ),
+        );
+        Self { world }
+    }
+
+    fn settings(&self, text: &str) {
+        let dir = self.world.path().join("config/slipcase-open");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("policy.toml"), text).unwrap();
+    }
+
+    /// Run with these arguments until it ends or settles down to watch, and
+    /// say what it wrote to its error stream.
+    fn run(&self, args: &[&std::ffi::OsStr]) -> String {
+        let borrowed = self.world.run(&[]);
+        let mut command = Command::new(self.world.path().join("installed/slipcase-open"));
+        command
+            .args(args)
+            .envs(borrowed.get_envs().filter_map(|(k, v)| Some((k, v?))))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        finished(&mut child, Duration::from_secs(1));
+        let _ = child.kill();
+        let done = child.wait_with_output().unwrap();
+        String::from_utf8_lossy(&done.stderr).into_owned()
+    }
+
+    /// What the window was asked to show, once it has been.
+    fn shown(&self) -> Option<Vec<u8>> {
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < deadline {
+            if let Ok(args) = std::fs::read(self.world.path().join("shown")) {
+                return Some(args);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        None
+    }
+
+    fn opened(&self) -> bool {
+        session::scan(&self.world.sessions()).is_ok_and(|s| !s.is_empty())
+    }
+}
+
+#[cfg(unix)]
+fn ended(path: &Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let mut bytes = path.as_os_str().as_bytes().to_vec();
+    bytes.push(0);
+    bytes
+}
+
+#[test]
+#[cfg(unix)]
+fn a_lone_path_opens_the_window_when_asked_to() {
+    let p = Paired::new();
+    let c = p.world.container("report.txt", b"first");
+    p.settings("double_click = \"flyleaf\"\n");
+    p.run(&[c.as_os_str()]);
+    assert_eq!(p.shown(), Some(ended(&c)));
+    assert!(!p.opened(), "both were opened");
+}
+
+#[test]
+#[cfg(unix)]
+fn a_lone_path_opens_the_content_file_otherwise() {
+    let p = Paired::new();
+    let c = p.world.container("report.txt", b"first");
+    p.run(&[c.as_os_str()]);
+    assert!(p.opened());
+    assert_eq!(p.shown(), None);
+}
+
+#[test]
+#[cfg(unix)]
+fn the_open_verb_ignores_the_setting() {
+    let p = Paired::new();
+    let c = p.world.container("report.txt", b"first");
+    p.settings("double_click = \"flyleaf\"\n");
+    p.run(&["open".as_ref(), c.as_os_str()]);
+    assert!(p.opened());
+    assert_eq!(p.shown(), None);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_damaged_container_goes_to_the_window() {
+    // The window has a state for every way a container can be wrong. A
+    // notification has a sentence.
+    let p = Paired::new();
+    let c = p.world.path().join("damaged.slpc");
+    std::fs::write(&c, b"not a container").unwrap();
+    p.run(&[c.as_os_str()]);
+    assert_eq!(p.shown(), Some(ended(&c)));
+}
+
+#[test]
+#[cfg(unix)]
+fn a_path_with_nothing_at_it_does_not_raise_the_window() {
+    let p = Paired::new();
+    let said = p.run(&[p.world.path().join("gone.slpc").as_os_str()]);
+    assert!(said.contains("gone.slpc"), "{said}");
+    assert_eq!(p.shown(), None);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_settings_file_that_will_not_parse_opens_nothing_and_says_so() {
+    let p = Paired::new();
+    let c = p.world.container("report.txt", b"first");
+    p.settings("double_click = \n");
+    let said = p.run(&[c.as_os_str()]);
+    assert!(said.contains("policy.toml"), "{said}");
+    assert!(!p.opened());
+    assert_eq!(p.shown(), None);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_missing_window_leaves_the_content_file_opening() {
+    let p = Paired::new();
+    let c = p.world.container("report.txt", b"first");
+    p.settings("double_click = \"flyleaf\"\n");
+    std::fs::remove_file(p.world.path().join("installed/slipcase-desktop")).unwrap();
+    p.run(&[c.as_os_str()]);
+    assert!(p.opened(), "a double-click did nothing");
+}
+
+#[test]
+#[cfg(unix)]
+fn view_passes_the_path_unchanged() {
+    use std::os::unix::ffi::OsStrExt as _;
+    for name in [&b"my  report.slpc"[..], b"r\xe9port.slpc"] {
+        let p = Paired::new();
+        let c = p.world.path().join(std::ffi::OsStr::from_bytes(name));
+        p.run(&["view".as_ref(), c.as_os_str()]);
+        assert_eq!(p.shown(), Some(ended(&c)));
+    }
 }

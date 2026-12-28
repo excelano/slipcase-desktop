@@ -26,15 +26,17 @@
 //! user_may_extend = false
 //! confirm_each_write_back = true
 //! notify = "important"             # or "everything"
+//! double_click = "content"         # or "flyleaf"
 //! ```
 //!
 //! Every key is optional, and omitting one means this layer says nothing about
 //! it rather than saying no.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
 
-use super::{Error, Layer, Mode, Notify, Origin, Read, Source};
+use super::{DoubleClick, Error, Layer, Mode, Notify, Origin, Read, Source};
 
 /// Policy layers, each read from a path.
 ///
@@ -74,6 +76,41 @@ impl Files {
         // and the resolution wants it that way; reversed here, because a person
         // reading a list of layers wants the one that wins at the top.
         self.paths.iter().rev().map(|(o, p)| (*o, p.as_path()))
+    }
+
+    /// [`super::Settings::save_double_click`], for a layer kept in a file.
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub fn save_double_click(&self, to: DoubleClick) -> io::Result<()> {
+        let path = self.paths.get(&Origin::Configuration).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "there is no configuration file on this platform",
+            )
+        })?;
+        let text = match std::fs::read_to_string(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                if let Some(dir) = path.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                // Made empty first, so that both cases replace a file.
+                std::fs::write(path, "")?;
+                String::new()
+            }
+            read => read?,
+        };
+        let mut doc: toml_edit::DocumentMut = text
+            .parse()
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{e}")))?;
+        doc["double_click"] = toml_edit::value(to.word());
+
+        // Replaced whole. A settings file cut short is one that refuses every
+        // container until somebody mends it.
+        let mut out = slpc::Destination::in_place(path).map_err(io::Error::other)?;
+        io::Write::write_all(out.writer(), doc.to_string().as_bytes())?;
+        out.commit().map_err(io::Error::other)
     }
 
     /// The layers this platform keeps in files, at the places DESIGN §10 names.
@@ -206,6 +243,16 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
         }
     };
 
+    let double_click = match doc.get("double_click").map(|v| v.as_str()) {
+        None => None,
+        Some(word) => Some(word.and_then(DoubleClick::from_word).ok_or_else(|| {
+            bad(format!(
+                "`double_click` must be \"content\" or \"flyleaf\", not {}",
+                word.map_or_else(|| "that".to_string(), |s| format!("\"{s}\"")),
+            ))
+        })?),
+    };
+
     Ok(Layer {
         allowed: list("allowed")?,
         mode,
@@ -213,13 +260,14 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
         user_may_extend: flag("user_may_extend")?,
         confirm_each_write_back: flag("confirm_each_write_back")?,
         notify,
+        double_click,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::Files;
-    use crate::policy::{decide, resolve, Decision, Error, Origin, Source};
+    use crate::policy::{decide, resolve, Decision, DoubleClick, Error, Origin, Source};
     use std::fs;
 
     fn write(dir: &std::path::Path, name: &str, text: &str) -> std::path::PathBuf {
@@ -498,6 +546,98 @@ mod tests {
         assert_eq!(
             resolve(&files).unwrap().notify,
             crate::policy::Notify::Important
+        );
+    }
+
+    #[test]
+    fn a_double_click_opens_the_content_file_unless_a_layer_says_otherwise() {
+        let tmp = tempfile::tempdir().unwrap();
+        let said = resolve(&Files::none()).unwrap();
+        assert_eq!(said.double_click, DoubleClick::Content);
+        assert!(!said.double_click_locked);
+
+        let own = write(tmp.path(), "own.toml", "double_click = \"flyleaf\"\n");
+        let said = resolve(&Files::none().at(Origin::Configuration, own)).unwrap();
+        assert_eq!(said.double_click, DoubleClick::Flyleaf);
+        assert!(!said.double_click_locked, "the person can change their own");
+    }
+
+    #[test]
+    fn a_machine_settles_what_a_double_click_opens() {
+        let tmp = tempfile::tempdir().unwrap();
+        let machine = write(tmp.path(), "machine.toml", "double_click = \"content\"\n");
+        let own = write(tmp.path(), "own.toml", "double_click = \"flyleaf\"\n");
+        let closed = write(tmp.path(), "closed.toml", "user_may_extend = false\n");
+
+        for machine in [machine, closed] {
+            let said = resolve(
+                &Files::none()
+                    .at(Origin::MachinePolicy, machine)
+                    .at(Origin::Configuration, &own),
+            )
+            .unwrap();
+            assert_eq!(said.double_click, DoubleClick::Content);
+            assert!(said.double_click_locked);
+        }
+    }
+
+    #[test]
+    fn a_third_word_for_double_click_is_refused_by_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let wrong = write(tmp.path(), "wrong.toml", "double_click = \"window\"\n");
+        let refused = resolve(&Files::none().at(Origin::Configuration, wrong))
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains("double_click"), "{refused}");
+        assert!(refused.contains("\"window\""), "{refused}");
+    }
+
+    #[test]
+    fn a_saved_double_click_makes_the_file_and_is_read_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let own = tmp.path().join("slipcase-open").join("policy.toml");
+        let files = Files::none().at(Origin::Configuration, &own);
+        files.save_double_click(DoubleClick::Flyleaf).unwrap();
+        assert_eq!(resolve(&files).unwrap().double_click, DoubleClick::Flyleaf);
+        files.save_double_click(DoubleClick::Content).unwrap();
+        assert_eq!(resolve(&files).unwrap().double_click, DoubleClick::Content);
+    }
+
+    #[test]
+    fn a_saved_double_click_keeps_everything_else_in_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let before = "# mine\nallowed = [\"dwg\"]\nmode = \"append\" # with the rest\n";
+        let own = write(tmp.path(), "own.toml", before);
+        Files::none()
+            .at(Origin::Configuration, &own)
+            .save_double_click(DoubleClick::Flyleaf)
+            .unwrap();
+        let after = fs::read_to_string(&own).unwrap();
+        assert_eq!(after, format!("{before}double_click = \"flyleaf\"\n"));
+    }
+
+    #[test]
+    fn a_file_that_will_not_parse_is_not_written_over() {
+        let tmp = tempfile::tempdir().unwrap();
+        let own = write(tmp.path(), "own.toml", "allowed = [\"dwg\"\n");
+        let saved = Files::none()
+            .at(Origin::Configuration, &own)
+            .save_double_click(DoubleClick::Flyleaf);
+        assert!(saved.is_err());
+        assert_eq!(fs::read_to_string(&own).unwrap(), "allowed = [\"dwg\"\n");
+    }
+
+    #[test]
+    fn a_double_click_is_never_saved_to_the_machine_layer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let machine = write(tmp.path(), "machine.toml", "denied = [\"exe\"]\n");
+        let saved = Files::none()
+            .at(Origin::MachinePolicy, &machine)
+            .save_double_click(DoubleClick::Flyleaf);
+        assert!(saved.is_err(), "there is nowhere of the person's own");
+        assert_eq!(
+            fs::read_to_string(&machine).unwrap(),
+            "denied = [\"exe\"]\n"
         );
     }
 }

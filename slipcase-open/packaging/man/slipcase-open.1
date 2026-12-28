@@ -126,6 +126,11 @@ Ask before each write\-back rather than repacking as the content file is saved.
 .B notify
 How much is said without being asked: "important" by default, or "everything"
 for a notification on every write\-back. Nothing here can silence a question.
+.TP
+.B double_click
+What a double\-click on a container opens: "content" for the content file, which
+is the default, or "flyleaf" for the window that shows the container. The window
+has a checkbox that writes this to the user's own configuration.
 .SH SECURITY
 The allowed set is a guardrail against user error and social engineering in the
 convenient path, and not a security boundary. A container is a plain ZIP and any

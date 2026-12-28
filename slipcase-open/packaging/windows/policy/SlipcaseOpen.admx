@@ -46,6 +46,8 @@
     <definitions>
       <definition name="SUPPORTED_SlipcaseOpen_0_1_4"
                   displayName="$(string.SUPPORTED_SlipcaseOpen_0_1_4)" />
+      <definition name="SUPPORTED_Slipcase_0_4_0"
+                  displayName="$(string.SUPPORTED_Slipcase_0_4_0)" />
     </definitions>
   </supportedOn>
 
@@ -141,6 +143,24 @@
           </item>
           <item displayName="$(string.Notify_Everything)">
             <value><string>everything</string></value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+
+    <policy name="DoubleClick" class="Both" displayName="$(string.DoubleClick)"
+            explainText="$(string.DoubleClick_Help)"
+            key="SOFTWARE\Policies\Excelano\Slipcase\Open"
+            presentation="$(presentation.DoubleClick)">
+      <parentCategory ref="Open" />
+      <supportedOn ref="SUPPORTED_Slipcase_0_4_0" />
+      <elements>
+        <enum id="double_click" valueName="double_click" required="true">
+          <item displayName="$(string.DoubleClick_Content)">
+            <value><string>content</string></value>
+          </item>
+          <item displayName="$(string.DoubleClick_Flyleaf)">
+            <value><string>flyleaf</string></value>
           </item>
         </enum>
       </elements>

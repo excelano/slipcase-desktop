@@ -66,6 +66,21 @@ impl Settings {
             Self::Registry(r) => r.locations(),
         }
     }
+
+    /// Write what a double-click opens to the person's own configuration, and
+    /// to no other layer.
+    ///
+    /// # Errors
+    ///
+    /// Where this platform keeps no such layer, or it cannot be read or
+    /// written. A file that will not parse is left as it is.
+    pub fn save_double_click(&self, to: DoubleClick) -> std::io::Result<()> {
+        match self {
+            Self::Files(f) => f.save_double_click(to),
+            #[cfg(windows)]
+            Self::Registry(r) => r.save_double_click(to),
+        }
+    }
 }
 
 impl Source for Settings {
@@ -201,6 +216,33 @@ pub enum Notify {
     Important,
 }
 
+/// What a double-click on a container opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DoubleClick {
+    /// The content file, in its own application.
+    #[default]
+    Content,
+    /// The container, in the window that shows its flyleaf.
+    Flyleaf,
+}
+
+impl DoubleClick {
+    /// The word a settings file and the registry use.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Content => "content",
+            Self::Flyleaf => "flyleaf",
+        }
+    }
+
+    fn from_word(word: &str) -> Option<Self> {
+        [Self::Content, Self::Flyleaf]
+            .into_iter()
+            .find(|to| to.word() == word)
+    }
+}
+
 /// Whether a layer's allowed list stands alone or adds to what is beneath it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
@@ -238,6 +280,8 @@ pub struct Layer {
     pub confirm_each_write_back: Option<bool>,
     /// How much the tool says without being asked. See [`Notify`].
     pub notify: Option<Notify>,
+    /// See [`DoubleClick`].
+    pub double_click: Option<DoubleClick>,
 }
 
 impl Layer {
@@ -259,6 +303,7 @@ impl Layer {
             && self.user_may_extend.is_none()
             && self.confirm_each_write_back.is_none()
             && self.notify.is_none()
+            && self.double_click.is_none()
     }
 }
 
@@ -311,6 +356,8 @@ pub const BUILT_IN_ALLOWED: &[&str] = &[
 ///
 /// The launch path calls [`decide`] and does not hold one of these. See the
 /// module note on caching.
+// Four settings and what became of them, not one state spelled as four flags.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone)]
 pub struct Effective {
     allowed: BTreeSet<String>,
@@ -336,6 +383,11 @@ pub struct Effective {
     /// push is a bypass. This one governs how loud the tool is and gates no
     /// decision, so nothing is lost by resolving it when the instance starts.
     pub notify: Notify,
+    /// See [`DoubleClick`].
+    pub double_click: DoubleClick,
+    /// Whether an administrator settled `double_click`, so that nothing the
+    /// person writes in their own configuration would change it.
+    pub double_click_locked: bool,
     /// List entries that can never match anything, because they are not
     /// comparable under DESIGN §5.2. Surfaced rather than dropped: an entry an
     /// administrator wrote and this will never honour is worth a word, and
@@ -463,6 +515,12 @@ pub fn resolve(source: &dyn Source) -> std::result::Result<Effective, Error> {
         .find_map(|(_, l)| l.as_ref().and_then(|l| l.notify))
         .unwrap_or_default();
 
+    let from = stack
+        .iter()
+        .find_map(|(o, l)| Some((*o, l.as_ref()?.double_click?)));
+    let double_click = from.map(|(_, to)| to).unwrap_or_default();
+    let double_click_locked = !may_extend || from.is_some_and(|(o, _)| o.is_managed());
+
     uncomparable.sort_unstable();
     uncomparable.dedup();
 
@@ -473,6 +531,8 @@ pub fn resolve(source: &dyn Source) -> std::result::Result<Effective, Error> {
         configuration_suppressed: !may_extend,
         confirm_each_write_back: confirm,
         notify,
+        double_click,
+        double_click_locked,
         uncomparable_entries: uncomparable,
     })
 }

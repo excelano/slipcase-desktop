@@ -50,3 +50,11 @@
 # this application off outright. What this key is for is the middle ground none
 # of them can express.
 # notify = "important"
+
+# What a double-click on a container opens.
+#
+#   "content"   the content file, in its own application. The default.
+#   "flyleaf"   the container, in the window that shows its flyleaf.
+#
+# Set here, it cannot be changed from the window.
+# double_click = "content"

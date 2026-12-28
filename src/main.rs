@@ -37,6 +37,7 @@ use slipcase_desktop::{
     RequiredKeys, Saved, Watch,
 };
 use slipcase_open::lock;
+use slipcase_open::policy::{self, DoubleClick};
 
 /// The window's identity to the desktop environment.
 ///
@@ -336,9 +337,12 @@ fn main() -> eframe::Result {
             // in the order they are written.
             let focus_open = opened.is_some();
 
+            let settings = policy::for_this_platform();
             Ok(Box::new(App {
                 opened,
                 sessions: slipcase_open::session::default_root().ok(),
+                double_click: Choice::read(&settings),
+                settings,
                 extraction: Extraction::Idle,
                 creating: Creating::Idle,
                 replacing: None,
@@ -356,6 +360,11 @@ struct App {
     /// Where `slipcase-open` keeps its sessions, and beside them the locks.
     /// `None` where this account has no state directory to keep them in.
     sessions: Option<PathBuf>,
+    /// Where this machine's settings are read and the person's own are written.
+    settings: policy::Settings,
+    /// What a double-click on a container opens. `None` where the settings
+    /// cannot be read, and the choice is not offered.
+    double_click: Option<Choice>,
     /// What the last Open or extraction did.
     extraction: Extraction,
     /// A file chosen to become the content file, waiting for a Save.
@@ -380,6 +389,24 @@ struct App {
     /// to the button and make the rest of the window unreachable from the
     /// keyboard, which is worse than the extra press this saves.
     focus_open: bool,
+}
+
+/// The `double_click` setting, as the bar shows it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Choice {
+    opens: DoubleClick,
+    /// Settled by an administrator.
+    locked: bool,
+}
+
+impl Choice {
+    fn read(settings: &policy::Settings) -> Option<Self> {
+        let effective = policy::resolve(settings).ok()?;
+        Some(Self {
+            opens: effective.double_click,
+            locked: effective.double_click_locked,
+        })
+    }
 }
 
 /// A dialog open on another thread.
@@ -621,6 +648,7 @@ impl App {
         let mut pressed = None;
         // Not through `press` below, which holds `pressed` for the whole panel.
         let mut stop = false;
+        let mut chosen = None;
         let mut press = |ui: &mut egui::Ui, enabled: bool, label: &str, what: Pressed| {
             if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
                 pressed = Some(what);
@@ -650,11 +678,28 @@ impl App {
                 }
                 stop = making(ui, &self.creating);
             });
+            if let Some(choice) = self.double_click {
+                chosen = double_click(ui, choice);
+            }
         });
         if stop {
             return Some(Pressed::StopMaking);
         }
-        pressed
+        pressed.or(chosen.map(Pressed::DoubleClick))
+    }
+
+    /// Keep what a double-click opens, and show what the settings then say.
+    fn set_double_click(&mut self, to: DoubleClick) {
+        if let Err(e) = self.settings.save_double_click(to) {
+            self.said = Some(Said {
+                text: fill(
+                    t("The choice was not kept: {reason}"),
+                    &[("reason", &e.to_string())],
+                ),
+                wrong: true,
+            });
+        }
+        self.double_click = Choice::read(&self.settings);
     }
 
     /// Whether the content file is out in a session, saying so where it is.
@@ -1118,6 +1163,27 @@ enum Pressed {
     Undo,
     Redo,
     StopMaking,
+    DoubleClick(DoubleClick),
+}
+
+/// The choice of what a double-click opens. Returns the answer when it changes.
+fn double_click(ui: &mut egui::Ui, choice: Choice) -> Option<DoubleClick> {
+    ui.horizontal(|ui| {
+        let mut flyleaf = choice.opens == DoubleClick::Flyleaf;
+        let label = t("Show the flyleaf when I double-click a container");
+        let changed = ui
+            .add_enabled(!choice.locked, egui::Checkbox::new(&mut flyleaf, label))
+            .changed();
+        if choice.locked {
+            ui.label(egui::RichText::new(t("Set by your administrator")).weak());
+        }
+        changed.then_some(if flyleaf {
+            DoubleClick::Flyleaf
+        } else {
+            DoubleClick::Content
+        })
+    })
+    .inner
 }
 
 /// Take the undo and redo chords before anything can answer them itself.
@@ -1525,9 +1591,6 @@ impl App {
         // Clicks are read inside the panels and acted on after them, because a
         // panel holds a borrow of the state a click changes.
         let mut asked = None;
-        let mut pick_clicked = false;
-        let mut new_clicked = false;
-        let mut stop_making = false;
 
         let (undo, redo) = chords(ui);
 
@@ -1539,14 +1602,11 @@ impl App {
         } else {
             None
         };
-        if matches!(pressed, Some(Pressed::Open)) {
-            pick_clicked = true;
-        }
-        if matches!(pressed, Some(Pressed::New)) {
-            new_clicked = true;
-        }
-        if matches!(pressed, Some(Pressed::StopMaking)) {
-            stop_making = true;
+        let mut pick_clicked = matches!(pressed, Some(Pressed::Open));
+        let mut new_clicked = matches!(pressed, Some(Pressed::New));
+        let mut stop_making = matches!(pressed, Some(Pressed::StopMaking));
+        if let Some(Pressed::DoubleClick(to)) = pressed {
+            self.set_double_click(to);
         }
         let save_clicked = matches!(pressed, Some(Pressed::Save));
         let undo_clicked = matches!(pressed, Some(Pressed::Undo));
@@ -1559,7 +1619,8 @@ impl App {
                 Some(Pressed::StopMaking) => stop_making = true,
                 // Nothing else is drawn here: there is no container to save,
                 // and no document to take an edit back out of.
-                Some(Pressed::Save | Pressed::Undo | Pressed::Redo) | None => {}
+                Some(Pressed::Save | Pressed::Undo | Pressed::Redo | Pressed::DoubleClick(_))
+                | None => {}
             },
             Some(opened) => {
                 ui.heading(opened.name());
@@ -1642,7 +1703,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{App, Ask, Creating, Extraction};
+    use super::{policy, App, Ask, Choice, Creating, DoubleClick, Extraction};
     use slipcase_desktop::{Content, Opened};
     use slpc::toml_edit::DocumentMut;
 
@@ -1726,6 +1787,74 @@ mod tests {
         assert!(app.replacing.is_some(), "the choice is still waiting");
         let (_, said) = app.notes();
         assert!(said.is_some_and(|s| s.wrong && s.text.contains("open")));
+    }
+
+    fn settings(own: &std::path::Path, machine: &std::path::Path) -> policy::Settings {
+        policy::Settings::Files(
+            policy::files::Files::none()
+                .at(policy::Origin::Configuration, own)
+                .at(policy::Origin::MachinePolicy, machine),
+        )
+    }
+
+    /// The defect this catches is a checkbox that changes the window and
+    /// nothing a double-click reads.
+    #[test]
+    fn the_double_click_choice_is_kept_where_a_double_click_reads_it() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let own = dir.path().join("policy.toml");
+        let mut app = app(None);
+        app.settings = settings(&own, &dir.path().join("none.toml"));
+        app.double_click = Choice::read(&app.settings);
+
+        app.set_double_click(DoubleClick::Flyleaf);
+
+        let read = Choice::read(&app.settings).expect("readable");
+        assert_eq!(read.opens, DoubleClick::Flyleaf);
+        assert_eq!(app.double_click, Some(read));
+        assert!(app.said.is_none());
+    }
+
+    /// The defect this catches is a checkbox left ticked over a file that was
+    /// not written.
+    #[test]
+    fn a_double_click_choice_that_cannot_be_kept_is_said_and_taken_back() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let own = dir.path().join("a file").join("policy.toml");
+        std::fs::write(dir.path().join("a file"), b"").expect("writes");
+        let none = dir.path().join("none.toml");
+        let mut app = app(None);
+        app.settings = settings(&dir.path().join("absent.toml"), &none);
+        app.double_click = Choice::read(&app.settings);
+        app.settings = settings(&own, &none);
+
+        app.set_double_click(DoubleClick::Flyleaf);
+
+        assert!(app.said.as_ref().is_some_and(|s| s.wrong));
+        assert_ne!(
+            app.double_click.map(|c| c.opens),
+            Some(DoubleClick::Flyleaf)
+        );
+    }
+
+    /// An administrator's choice is drawn and cannot be pressed.
+    #[test]
+    fn a_double_click_choice_the_machine_made_is_locked() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let machine = dir.path().join("machine.toml");
+        std::fs::write(&machine, "double_click = \"flyleaf\"\n").expect("writes");
+        let choice = Choice::read(&settings(&dir.path().join("own.toml"), &machine));
+        assert_eq!(
+            choice,
+            Some(Choice {
+                opens: DoubleClick::Flyleaf,
+                locked: true,
+            })
+        );
+
+        let mut app = app(Some(Opened::open(a_container(dir.path()))));
+        app.double_click = choice;
+        eframe::egui::__run_test_ui(|ui| app.render(ui));
     }
 
     /// A dialog already up takes precedence over all of it.
@@ -1818,6 +1947,8 @@ mod tests {
         App {
             opened,
             sessions: None,
+            settings: policy::Settings::Files(policy::files::Files::none()),
+            double_click: None,
             extraction: Extraction::Idle,
             creating: Creating::Idle,
             replacing: None,
@@ -2279,7 +2410,7 @@ mod tests {
 
 #[cfg(all(test, unix))]
 mod save_failure_tests {
-    use super::{App, Creating, Extraction};
+    use super::{policy, App, Creating, Extraction};
     use slipcase_desktop::{set_value, Opened};
     use slpc::toml_edit::{DocumentMut, Value};
     use std::os::unix::fs::PermissionsExt;
@@ -2310,6 +2441,8 @@ mod save_failure_tests {
         let mut app = App {
             opened: Some(Opened::open(&path)),
             sessions: Some(dir.path().join("sessions")),
+            settings: policy::Settings::Files(policy::files::Files::none()),
+            double_click: None,
             extraction: Extraction::Idle,
             creating: Creating::Idle,
             replacing: None,

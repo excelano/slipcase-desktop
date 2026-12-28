@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-28 13:17-0600\n"
+"POT-Creation-Date: 2026-12-28 13:20-0600\n"
 "PO-Revision-Date: 2026-09-09 07:26-0500\n"
 "Last-Translator: David M. Anderson <david.anderson@excelano.com>\n"
 "Language-Team: German\n"
@@ -41,150 +41,164 @@ msgstr "{size} {unit} ({n} Bytes)"
 msgid "cannot be read: {reason}"
 msgstr "kann nicht gelesen werden: {reason}"
 
-#: src/main.rs:632 src/main.rs:1147
+#: src/main.rs:660 src/main.rs:1220
 msgid "Open a container…"
 msgstr "Container öffnen …"
 
-#: src/main.rs:633 src/main.rs:1148
+#: src/main.rs:661 src/main.rs:1221
 msgid "New container…"
 msgstr "Neuer Container …"
 
-#: src/main.rs:637
+#: src/main.rs:665
 msgid "Save"
 msgstr "Speichern"
 
-#: src/main.rs:638 src/main.rs:1413
+#: src/main.rs:666 src/main.rs:1497
 msgid "Undo"
 msgstr "Rückgängig"
 
-#: src/main.rs:639
+#: src/main.rs:667
 msgid "Redo"
 msgstr "Wiederholen"
 
-#: src/main.rs:641
+#: src/main.rs:669
 msgid "edited"
 msgstr "geändert"
 
-#: src/main.rs:671
-msgid "The content file is open. Close its session before replacing it."
-msgstr "Die Inhaltsdatei ist geöffnet. Schließen Sie ihre Sitzung, bevor Sie sie ersetzen."
+#: src/main.rs:696
+msgid "The choice was not kept: {reason}"
+msgstr "Die Auswahl wurde nicht gespeichert: {reason}"
 
-#: src/main.rs:690
+#: src/main.rs:716
+msgid "The content file is open. Close its session before replacing it."
+msgstr ""
+"Die Inhaltsdatei ist geöffnet. Schließen Sie ihre Sitzung, bevor Sie sie "
+"ersetzen."
+
+#: src/main.rs:742
 msgid "Not saved: this account has no folder for application state."
 msgstr "Nicht gespeichert: Dieses Konto hat keinen Ordner für Anwendungsdaten."
 
-#: src/main.rs:699
+#: src/main.rs:751
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: src/main.rs:703
+#: src/main.rs:755
 msgid "Nothing had changed, so nothing was written."
 msgstr "Nichts hatte sich geändert, also wurde nichts geschrieben."
 
-#: src/main.rs:708
+#: src/main.rs:760
 msgid "Not saved. What was written did not read back conformant: {verdict}"
 msgstr ""
 "Nicht gespeichert. Das Geschriebene wurde nicht als konform zurückgelesen: "
 "{verdict}"
 
-#: src/main.rs:714
+#: src/main.rs:766
 msgid "Not saved: another program is writing to this container. Try again."
 msgstr ""
 "Nicht gespeichert: Ein anderes Programm schreibt gerade in diesen Container. "
 "Versuchen Sie es erneut."
 
-#: src/main.rs:719
+#: src/main.rs:771
 msgid "Not saved: {reason}"
 msgstr "Nicht gespeichert: {reason}"
 
-#: src/main.rs:760
+#: src/main.rs:812
 msgid "Not opened: {reason}"
 msgstr "Nicht geöffnet: {reason}"
 
-#: src/main.rs:771
+#: src/main.rs:823
 msgid "the extraction stopped without saying why"
 msgstr "das Entpacken wurde beendet, ohne einen Grund zu nennen"
 
-#: src/main.rs:786
+#: src/main.rs:838
 msgid "the container was not made, and nothing said why"
 msgstr "der Container wurde nicht erstellt, und nichts nannte einen Grund"
 
-#: src/main.rs:805
+#: src/main.rs:857
 msgid "Made."
 msgstr "Erstellt."
 
-#: src/main.rs:815
+#: src/main.rs:867
 msgid ""
 "Made. Where the content file came from could not be carried onto it: {reason}"
 msgstr ""
 "Erstellt. Die Herkunft der Inhaltsdatei konnte nicht auf sie übertragen "
 "werden: {reason}"
 
-#: src/main.rs:824 src/main.rs:1440
+#: src/main.rs:876 src/main.rs:1524
 msgid "Stopped. Nothing was left behind."
 msgstr "Angehalten. Es blieb nichts zurück."
 
-#: src/main.rs:862
+#: src/main.rs:914
 msgid "Not made. What was written did not read back conformant: {verdict}"
 msgstr ""
 "Nicht erstellt. Das Geschriebene wurde nicht als konform zurückgelesen: "
 "{verdict}"
 
-#: src/main.rs:866
+#: src/main.rs:918
 msgid "Not made: {reason}"
 msgstr "Nicht erstellt: {reason}"
 
-#: src/main.rs:992
+#: src/main.rs:1044
 msgid "Open a container"
 msgstr "Einen Container öffnen"
 
-#: src/main.rs:993 src/main.rs:1002
+#: src/main.rs:1045 src/main.rs:1054
 msgid "slipcases"
 msgstr "Slipcase-Dateien"
 
-#: src/main.rs:994 src/main.rs:1003
+#: src/main.rs:1046 src/main.rs:1055
 msgid "All files"
 msgstr "Alle Dateien"
 
-#: src/main.rs:997
+#: src/main.rs:1049
 msgid "Extract the content file to"
 msgstr "Inhaltsdatei entpacken nach"
 
-#: src/main.rs:998
+#: src/main.rs:1050
 msgid "Replace the content file with"
 msgstr "Inhaltsdatei ersetzen durch"
 
-#: src/main.rs:999
+#: src/main.rs:1051
 msgid "Make a container out of"
 msgstr "Container erstellen aus"
 
-#: src/main.rs:1001
+#: src/main.rs:1053
 msgid "Write the container to"
 msgstr "Container schreiben nach"
 
-#: src/main.rs:1192
+#: src/main.rs:1173
+msgid "Show the flyleaf when I double-click a container"
+msgstr "Beim Doppelklick auf einen Container das Flyleaf zeigen"
+
+#: src/main.rs:1178
+msgid "Set by your administrator"
+msgstr "Von Ihrem Administrator festgelegt"
+
+#: src/main.rs:1265
 msgid "Open a container to see what is in it, or make one out of a file."
 msgstr ""
 "Einen Container öffnen, um zu sehen, was darin ist, oder einen aus einer "
 "Datei erstellen."
 
-#: src/main.rs:1254
+#: src/main.rs:1327
 msgid "Stop"
 msgstr "Anhalten"
 
-#: src/main.rs:1294
+#: src/main.rs:1352
 msgid "Opens with {application}"
 msgstr "Wird geöffnet mit {application}"
 
-#: src/main.rs:1301
+#: src/main.rs:1362
 msgid "Cannot be opened here: {reason}"
 msgstr "Kann hier nicht geöffnet werden: {reason}"
 
-#: src/main.rs:1308
+#: src/main.rs:1371
 msgid "Open is off: {reason}."
 msgstr "Öffnen ist nicht möglich: {reason}."
 
-#: src/main.rs:1324
+#: src/main.rs:1387
 msgid ""
 "The content file is an executable file; the extracted copy will not be "
 "executable."
@@ -192,41 +206,41 @@ msgstr ""
 "Die Inhaltsdatei ist eine ausführbare Datei; die entpackte Kopie wird nicht "
 "ausführbar sein."
 
-#: src/main.rs:1340
+#: src/main.rs:1403
 msgid ""
 "This container arrived from elsewhere, and the content file will carry that."
 msgstr ""
 "Dieser Container kam von anderswo, und die Inhaltsdatei trägt das weiter."
 
-#: src/main.rs:1358
+#: src/main.rs:1442
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: src/main.rs:1363
+#: src/main.rs:1447
 msgid "Opening…"
 msgstr "Wird geöffnet …"
 
-#: src/main.rs:1368
+#: src/main.rs:1452
 msgid "Open"
 msgstr "Öffnen"
 
-#: src/main.rs:1369
+#: src/main.rs:1453
 msgid "Extract…"
 msgstr "Entpacken …"
 
-#: src/main.rs:1370
+#: src/main.rs:1454
 msgid "Replace…"
 msgstr "Ersetzen …"
 
-#: src/main.rs:1406
+#: src/main.rs:1490
 msgid "Will be replaced by {file} when this is saved."
 msgstr "Wird beim Speichern durch {file} ersetzt."
 
-#: src/main.rs:1422
+#: src/main.rs:1506
 msgid "Opened. Saves go back into this container."
 msgstr "Geöffnet. Gespeicherte Änderungen gehen in diesen Container zurück."
 
-#: src/main.rs:1430
+#: src/main.rs:1514
 msgid "Extracted to {file}"
 msgstr "Entpackt nach {file}"
 
@@ -236,7 +250,8 @@ msgstr "{program} konnte nicht gestartet werden: {reason}"
 
 #: src/session.rs:72
 msgid "The content file was not opened, and nothing said why."
-msgstr "Die Inhaltsdatei wurde nicht geöffnet, und es wurde kein Grund genannt."
+msgstr ""
+"Die Inhaltsdatei wurde nicht geöffnet, und es wurde kein Grund genannt."
 
 #: src/session.rs:86
 msgid "the settings on this computer block {type} files"
@@ -244,7 +259,8 @@ msgstr "die Einstellungen auf diesem Computer sperren {type}-Dateien"
 
 #: src/session.rs:90
 msgid "{type} files are not on the list of types Slipcase opens"
-msgstr "{type}-Dateien stehen nicht auf der Liste der Typen, die Slipcase öffnet"
+msgstr ""
+"{type}-Dateien stehen nicht auf der Liste der Typen, die Slipcase öffnet"
 
 #: src/session.rs:94
 msgid "its name does not say what type of file it is"
@@ -253,7 +269,3 @@ msgstr "ihr Name verrät nicht, um welchen Dateityp es sich handelt"
 #: src/session.rs:97
 msgid "the settings could not be read: {reason}"
 msgstr "die Einstellungen konnten nicht gelesen werden: {reason}"
-
-
-
-

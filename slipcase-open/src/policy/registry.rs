@@ -25,6 +25,7 @@
 //! | `allowed`, `denied` | `REG_MULTI_SZ` | one extension per line, no dots |
 //! | `mode` | `REG_SZ` | `replace` or `append` |
 //! | `notify` | `REG_SZ` | `important` or `everything` |
+//! | `double_click` | `REG_SZ` | `content` or `flyleaf` |
 //! | `user_may_extend` | `REG_DWORD` | 0 or 1 |
 //! | `confirm_each_write_back` | `REG_DWORD` | 0 or 1 |
 //!
@@ -52,7 +53,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::{Error, Layer, Mode, Notify, Origin, Read, Source};
+use super::{DoubleClick, Error, Layer, Mode, Notify, Origin, Read, Source};
 
 /// The subtree an administrator writes to, under either hive.
 const POLICY_KEY: &str = r"SOFTWARE\Policies\Excelano\Slipcase\Open";
@@ -114,6 +115,21 @@ impl Registry {
         keys.insert(Origin::UserPolicy, (Hive::User, POLICY_KEY));
         keys.insert(Origin::Configuration, (Hive::User, APPLICATION_KEY));
         Self { keys }
+    }
+
+    /// [`super::Settings::save_double_click`], for a layer kept in a key.
+    ///
+    /// # Errors
+    ///
+    /// As there.
+    pub fn save_double_click(&self, to: DoubleClick) -> std::io::Result<()> {
+        let Some((Hive::User, subkey)) = self.keys.get(&Origin::Configuration) else {
+            return Err(std::io::Error::other("there is no key to write to"));
+        };
+        windows_registry::CURRENT_USER
+            .create(subkey)
+            .and_then(|key| key.set_string("double_click", to.word()))
+            .map_err(|e| std::io::Error::other(e.message()))
     }
 
     /// Where each layer is read from, most authoritative first.
@@ -261,6 +277,17 @@ fn read(hive: Hive, subkey: &str) -> Read {
         }
     };
 
+    let double_click = word("double_click")?
+        .map(|said| {
+            DoubleClick::from_word(&said).ok_or_else(|| {
+                bad(
+                    "double_click",
+                    format!("must be \"content\" or \"flyleaf\", not \"{said}\""),
+                )
+            })
+        })
+        .transpose()?;
+
     Ok(Some(Layer {
         allowed: list("allowed")?,
         mode,
@@ -268,6 +295,7 @@ fn read(hive: Hive, subkey: &str) -> Read {
         user_may_extend: flag("user_may_extend")?,
         confirm_each_write_back: flag("confirm_each_write_back")?,
         notify,
+        double_click,
     }))
 }
 
@@ -333,7 +361,10 @@ mod tests {
             without_the_terminator(vec!["txt".into(), String::new(), String::new()]),
             vec!["txt".to_string()]
         );
-        assert!(without_the_terminator(vec![String::new()]).is_empty());
+        assert_eq!(
+            without_the_terminator(vec![String::new()]),
+            Vec::<String>::new()
+        );
         // And nothing to do to a list that does not carry one.
         assert_eq!(
             without_the_terminator(vec!["txt".into()]),
@@ -353,14 +384,32 @@ mod tests {
 
     /// Every value the reader understands, which is the set the ADMX must write
     /// and no other.
-    const EVERY_VALUE: [&str; 6] = [
+    const EVERY_VALUE: [&str; 7] = [
         "allowed",
         "mode",
         "denied",
         "user_may_extend",
         "confirm_each_write_back",
         "notify",
+        "double_click",
     ];
+
+    #[test]
+    fn a_saved_double_click_is_read_back_from_the_persons_own_key() {
+        use crate::policy::DoubleClick;
+
+        const SCRATCH: &str = r"SOFTWARE\Excelano\Slipcase\Test double_click";
+        let mut r = Registry::none();
+        assert!(r.save_double_click(DoubleClick::Flyleaf).is_err());
+
+        r.keys.insert(Origin::Configuration, (Hive::User, SCRATCH));
+        for to in [DoubleClick::Flyleaf, DoubleClick::Content] {
+            r.save_double_click(to).unwrap();
+            let layer = r.layer(Origin::Configuration).unwrap().unwrap();
+            assert_eq!(layer.double_click, Some(to));
+        }
+        windows_registry::CURRENT_USER.remove_tree(SCRATCH).unwrap();
+    }
 
     #[test]
     fn the_admx_writes_the_keys_and_values_this_module_reads() {

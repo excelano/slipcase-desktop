@@ -11,7 +11,6 @@
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -80,9 +79,24 @@ impl Drop for World {
     }
 }
 
+/// Put a copy of `from` at `to` that can be run at once.
+///
+/// Copied by another process. A file this one had open for writing is held open
+/// by whatever a neighbouring test forks at that moment, and Linux will not run
+/// a file somebody can still write to: `Text file busy`, one run in several.
+fn install(from: &Path, to: &Path) {
+    let copied = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .args([from, to])
+        .status()
+        .unwrap();
+    assert!(copied.success());
+}
+
 fn script(at: &Path, body: &str) {
-    std::fs::write(at, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(at, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let written = at.with_extension("source");
+    std::fs::write(&written, format!("#!/bin/sh\n{body}\n")).unwrap();
+    install(&written, at);
 }
 
 /// The program this workspace built, which cargo names only to its own
