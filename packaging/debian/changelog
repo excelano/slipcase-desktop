@@ -10,7 +10,7 @@ slipcase-desktop (0.4.0) unstable; urgency=medium
   * Open in the window writes edits back too, and follows the list of allowed
     file types. Extract works for every type.
   * An edit left behind when a program or the computer stopped is written back
-    the next time Slipcase starts.
+    the next time a container is opened.
   * An administrator sets the allowed file types in /etc/slipcase/open.toml.
 
  -- David M. Anderson <david.anderson@excelano.com>  Mon, 28 Dec 2026 15:42:48 -0600

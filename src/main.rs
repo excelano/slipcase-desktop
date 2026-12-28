@@ -283,25 +283,11 @@ fn main() -> eframe::Result {
             // `DESIGN.md` §3.
             portal_theme::follow(&cc.egui_ctx);
 
-            // A container handed over on the command line, or double-clicked,
-            // gets the same focus a container opened through the dialog does.
-            // Read before the move, because the field initializers below run
-            // in the order they are written.
-            let focus_open = opened.is_some();
-
-            let settings = policy::for_this_platform();
-            Ok(Box::new(App {
+            Ok(Box::new(App::new(
                 opened,
-                sessions: slipcase_open::session::default_root().ok(),
-                double_click: Choice::read(&settings),
-                settings,
-                extraction: Extraction::Idle,
-                creating: Creating::Idle,
-                replacing: None,
-                said: None,
-                picking: None,
-                focus_open,
-            }))
+                slipcase_open::session::default_root().ok(),
+                policy::for_this_platform(),
+            )))
         }),
     )
 }
@@ -591,6 +577,26 @@ fn error_colour(visuals: &egui::Visuals) -> egui::Color32 {
 }
 
 impl App {
+    /// The window as it starts, on the container it was started with.
+    fn new(opened: Option<Opened>, sessions: Option<PathBuf>, settings: policy::Settings) -> Self {
+        let mut app = Self {
+            opened: None,
+            sessions,
+            double_click: Choice::read(&settings),
+            settings,
+            extraction: Extraction::Idle,
+            creating: Creating::Idle,
+            replacing: None,
+            said: None,
+            picking: None,
+            focus_open: false,
+        };
+        if let Some(opened) = opened {
+            app.show(opened);
+        }
+        app
+    }
+
     /// Show a container, and forget what the last one's Open did.
     ///
     /// Without the second half, a message about the container just closed
@@ -1763,6 +1769,21 @@ mod tests {
         assert!(said.is_some_and(|s| s.wrong && s.text.contains("not been written back")));
     }
 
+    /// The defect this catches is the same silence where the window was started
+    /// on the container, which is what View flyleaf and a file manager do.
+    #[test]
+    fn an_edit_waiting_to_go_back_is_said_when_the_window_starts_on_the_container() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (path, sessions) = an_edit_left_behind(dir.path());
+        let app = App::new(
+            Some(Opened::open(&path)),
+            Some(sessions),
+            policy::Settings::Files(policy::files::Files::none()),
+        );
+        let (_, said) = app.notes();
+        assert!(said.is_some_and(|s| s.wrong && s.text.contains("not been written back")));
+    }
+
     /// The defect this catches is a new container written over one whose
     /// document is open: the next save from its editor puts the old document
     /// back into it.
@@ -1995,19 +2016,13 @@ mod tests {
     }
 
     fn app(opened: Option<Opened>) -> App {
-        let focus_open = opened.is_some();
-        App {
+        let mut app = App::new(
             opened,
-            sessions: None,
-            settings: policy::Settings::Files(policy::files::Files::none()),
-            double_click: None,
-            extraction: Extraction::Idle,
-            creating: Creating::Idle,
-            replacing: None,
-            said: None,
-            picking: None,
-            focus_open,
-        }
+            None,
+            policy::Settings::Files(policy::files::Files::none()),
+        );
+        app.double_click = None;
+        app
     }
 
     /// Ctrl+Z takes the last edit back and Ctrl+Shift+Z puts it again,

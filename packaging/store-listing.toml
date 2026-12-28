@@ -53,7 +53,7 @@ SOLANGE EIN DOKUMENT OFFEN IST
 
 Ein Symbol neben der Uhr beantwortet mit seiner Farbe eine Frage: ob Ihre Arbeit dort ist, wo sie hingehört. Sein Menü nennt die offenen Dokumente und zeigt das Flyleaf eines jeden.
 
-Endet ein Programm oder der Rechner, während ein Dokument offen ist, liegt die Änderung weiterhin auf der Platte, und Slipcase schreibt sie beim nächsten Lauf in ihren Container zurück. Gefragt werden Sie nur, wenn der Container sich ebenfalls geändert hat, sodass nur Sie sagen können, welche Fassung gemeint war.
+Endet ein Programm oder der Rechner, während ein Dokument offen ist, liegt die Änderung weiterhin auf der Platte, und Slipcase schreibt sie in ihren Container zurück, sobald Sie wieder einen Container öffnen. Gefragt werden Sie nur, wenn der Container sich ebenfalls geändert hat, sodass nur Sie sagen können, welche Fassung gemeint war.
 
 WAS DAS FENSTER ZEIGT
 
@@ -107,7 +107,7 @@ features = [
   "Doppelklick auf einen .slpc-Container, und das Dokument darin öffnet sich in dem Programm, das Sie für diesen Dateityp ohnehin benutzen.",
   "Bearbeiten und speichern wie sonst auch. Die Änderung wird in den Container zurückgeschrieben; nichts muss exportiert und wieder eingelesen werden.",
   "Ein Symbol neben der Uhr beantwortet, ob Ihre Arbeit dort ist, wo sie hingehört, und sein Menü nennt die offenen Dokumente.",
-  "Endet ein Programm oder der Rechner, während ein Dokument offen ist, geht die Änderung beim nächsten Mal in ihren Container zurück.",
+  "Endet ein Programm oder der Rechner, während ein Dokument offen ist, geht die Änderung in ihren Container zurück, sobald Sie wieder einen öffnen.",
   "Das Flyleaf reist mit dem Dokument: eine Datei hält die Inhaltsdatei und das Flyleaf, das sie beschreibt.",
   "Erstellt einen Container aus einer Datei Ihrer Wahl und öffnet ihn, damit das Flyleaf dort entsteht, wo es bearbeitet wird. Große Inhaltsdateien packen mit Fortschrittsbalken und Anhalten.",
   "Das Flyleaf an Ort und Stelle bearbeiten und speichern. Kommentare, Schlüsselreihenfolge und Leerraum, die Sie nicht angefasst haben, überleben das Neuschreiben.",
@@ -142,7 +142,7 @@ WHILE A DOCUMENT IS OPEN
 
 An icon by the clock answers one question with its color: whether your work is where it should be. Its menu names the documents that are open and shows the flyleaf of any of them.
 
-If an application or the machine stops while a document is open, the edit is still on disk, and Slipcase puts it back into its container the next time it runs. You are asked only when the container changed as well, so that only you can say which version was meant.
+If an application or the machine stops while a document is open, the edit is still on disk, and Slipcase puts it back into its container the next time you open a container. You are asked only when the container changed as well, so that only you can say which version was meant.
 
 WHAT THE WINDOW SHOWS
 
@@ -196,7 +196,7 @@ features = [
   "Double-click a .slpc container and the document inside opens in the application you already use for that kind of file.",
   "Edit and save as you normally would. The edit is written back into the container, with nothing to export and re-import.",
   "An icon by the clock answers whether your work is where it should be, and its menu names the documents that are open.",
-  "If an application or the machine stops while a document is open, the edit goes back into its container next time.",
+  "If an application or the machine stops while a document is open, the edit goes back into its container the next time you open one.",
   "The flyleaf travels with the document: one file holds the content file and the flyleaf describing it.",
   "Makes a container out of a file you choose, then opens it so the flyleaf is filled in where the rest gets edited. A large content file packs with a progress bar and a Stop.",
   "Edit the flyleaf in place and save. Comments, key order and whitespace you did not touch survive the rewrite.",
