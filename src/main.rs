@@ -1878,8 +1878,8 @@ mod tests {
     fn opening_takes_back_that_an_edit_is_waiting() {
         let dir = tempfile::tempdir().expect("a temporary directory");
         let mut app = app(Some(Opened::open(a_container(dir.path()))));
-        app.said = Some(edit_waiting());
-        let (sender, answer) = mpsc::channel();
+        app.said = Some(super::edit_waiting());
+        let (sender, answer) = std::sync::mpsc::channel();
         app.extraction = Extraction::Opening(answer);
         sender.send(Ok(())).expect("sends");
         app.poll();
