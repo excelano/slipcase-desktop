@@ -829,7 +829,12 @@ impl App {
         };
         match answer {
             Err(mpsc::TryRecvError::Empty) => {}
-            Ok(finished) => self.extraction = finished,
+            Ok(finished) => {
+                if matches!(finished, Extraction::Opened) {
+                    self.said = None;
+                }
+                self.extraction = finished;
+            }
             // The thread ended without sending, which it has no path to do.
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.extraction =
@@ -1865,6 +1870,22 @@ mod tests {
         assert!(!drawn(&mut app).contains("Close session"));
         app.said = Some(Said::wrong("in the way").offering_close());
         assert!(drawn(&mut app).contains("Close session"));
+    }
+
+    /// The defect this catches is a window still asking for Open to be pressed
+    /// after Open wrote the waiting edit back.
+    #[test]
+    fn opening_takes_back_that_an_edit_is_waiting() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let mut app = app(Some(Opened::open(a_container(dir.path()))));
+        app.said = Some(edit_waiting());
+        let (sender, answer) = mpsc::channel();
+        app.extraction = Extraction::Opening(answer);
+        sender.send(Ok(())).expect("sends");
+        app.poll();
+        let text = drawn(&mut app);
+        assert!(text.contains("Saves go back"), "{text}");
+        assert!(!text.contains("not been written back"), "{text}");
     }
 
     /// The defect this catches is a card that goes on saying saves reach the
