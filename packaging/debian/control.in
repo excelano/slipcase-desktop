@@ -7,32 +7,16 @@ Section: utils
 Priority: optional
 Homepage: https://excelano.com/slipcase-desktop/
 Depends: libc6, libgcc-s1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libegl1, libvulkan1 | libgl1, libx11-6, libx11-xcb1, libxi6, libxcursor1, libxrandr2, slipcase-common, desktop-file-utils, hicolor-icon-theme
-Description: Viewer and flyleaf editor for Slipcase containers
- Opens a .slpc container, shows its flyleaf as an editable tree, and hands
- the content file to whatever application the desktop has registered for it.
+Breaks: slipcase-open (<< 0.3.2~)
+Replaces: slipcase-open (<< 0.3.2~)
+Description: Open, read and edit Slipcase containers
+ Double-click a .slpc container and the document in it opens in whatever
+ application the desktop has registered for it. Edits saved there are written
+ back into the container. The window shows a container's flyleaf as an
+ editable tree and makes a container out of a file.
  .
- The container format is read and written entirely through the slpc library,
- which is the reference implementation of the Slipcase specification. This
- application parses no containers of its own.
+ The container format is read and written through the slpc library, which is
+ the reference implementation of the Slipcase specification.
  .
- Only two of the libraries above are found by dpkg-shlibdeps. The executable
- links libc and libgcc and nothing else; the display stack, the graphics
- driver loader, and the keyboard map libraries are all opened by name at run
- time, so a package built from the linker's answer alone would install on a
- machine where it cannot start.
- .
- There are two keyboard map libraries and not one, because there are two
- display backends. A Wayland session never loads libxkbcommon-x11, and an X11
- session panics at startup without it; nothing pulls it in behind
- libxkbcommon0, which is the dependency in the other direction. It was
- missing here until 2026-08-29 and no run on a developer machine could have
- shown it, every such machine having the package already.
- .
- slipcase-common declares the media type and ships the icon a container is
- drawn with. It is a hard dependency: without the type declared, nothing
- associates a .slpc with this application. It pulls shared-mime-info in behind
- it, which is why that is no longer named here.
- .
- The two tool packages at the end own the dpkg triggers that rebuild the
- desktop and icon caches, which is why this package carries no maintainer
- scripts.
+ /etc/slipcase/open.toml is where an administrator says which kinds of
+ document may be opened.

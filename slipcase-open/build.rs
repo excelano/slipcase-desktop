@@ -27,6 +27,7 @@ fn main() {
     // Beside the rest of this platform's files rather than at the crate root,
     // which is the same rule everything else under `packaging/` follows.
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
         .join("packaging")
         .join("windows")
         .join("slipcase-open.manifest");

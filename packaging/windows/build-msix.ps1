@@ -1,5 +1,5 @@
-# Assemble the MSIX package the Microsoft Store distributes: the release
-# executable, the manifest with the identity and the version substituted into
+# Assemble the MSIX package the Microsoft Store distributes: the two release
+# executables, the tray's icons, the manifest with the identity and the version substituted into
 # it, and the five images the manifest names.
 #
 # `packaging/macos/build-app.sh` is the model, and the rule it works to is the
@@ -26,10 +26,11 @@
 
 [CmdletBinding()]
 param(
-    # The executable to package. With neither this nor a release build present
-    # this refuses rather than building one: `cargo build --release` is the
-    # caller's to run, the way it is for every other packaging script here.
-    [string] $Binary,
+    # Where slipcase-desktop.exe and slipcase-open.exe are. With neither this
+    # nor a release build present this refuses rather than building them:
+    # `cargo build --release --workspace` is the caller's to run, the way it is
+    # for every other packaging script here.
+    [string] $Programs,
     # Where to write the package and its staging tree. Defaulted in the body
     # rather than here: $PSScriptRoot is empty while parameters are being bound
     # in Windows PowerShell 5.1, so a default built from it is a refusal before
@@ -64,9 +65,9 @@ $ErrorActionPreference = 'Stop'
 #
 #   Blocked executables     The `cmd.exe` strings are the Rust standard
 #                           library's batch-file spawn, which no arm of this
-#                           application calls on Windows, and `ShellExecuteW` is
-#                           `opener` performing the handover the Open button
-#                           exists to perform. The kit's own `configuration.xml`
+#                           application calls on Windows, and `ShellExecuteExW`
+#                           is `slipcase-open` handing the content file to the
+#                           desktop, which is what it is for. The kit's own `configuration.xml`
 #                           marks this task `OPTIONAL_FOR_APP_TYPES="Centennial"`
 #                           and the report says this package is Centennial, which
 #                           is why an overall of WARNING sits over a test reading
@@ -233,12 +234,12 @@ if ($version -notmatch '^\d+\.\d+\.\d+\.0$') {
     Refuse "version.sh --appx said '$version', which is not four parts ending in 0"
 }
 
-# --- the executable ---------------------------------------------------------
+# --- the executables --------------------------------------------------------
 
 # Cargo is asked where its target directory is rather than guessed at, because
 # `[build] target-dir` in a Cargo configuration file moves it and no
 # environment variable then says so. Every packaging script here asks.
-if (-not $Binary) {
+if (-not $Programs) {
     $targetDir = $null
     if (Get-Command cargo -ErrorAction SilentlyContinue) {
         Push-Location $root
@@ -248,12 +249,15 @@ if (-not $Binary) {
         } finally { Pop-Location }
     }
     if (-not $targetDir) { $targetDir = Join-Path $root 'target' }
-    $Binary = Join-Path $targetDir 'release\slipcase-desktop.exe'
+    $Programs = Join-Path $targetDir 'release'
 }
-if (-not (Test-Path $Binary)) {
-    Refuse "no executable at $Binary - run 'cargo build --release' first"
+$binaries = foreach ($name in 'slipcase-desktop.exe', 'slipcase-open.exe') {
+    $path = Join-Path $Programs $name
+    if (-not (Test-Path $path)) {
+        Refuse "no executable at $path - run 'cargo build --release --workspace' first"
+    }
+    (Resolve-Path $path).Path
 }
-$Binary = (Resolve-Path $Binary).Path
 
 # Three things read straight out of the PE header, because none is visible in
 # a finished package and all three are shipping defects.
@@ -261,20 +265,22 @@ $Binary = (Resolve-Path $Binary).Path
 # The architecture, because the manifest declares x64, and a package whose
 # declaration disagrees with its executable installs and then fails to launch.
 #
-# The subsystem, because `src/main.rs` carries `windows_subsystem = "windows"`
+# The subsystem, because each `main.rs` has `windows_subsystem = "windows"`
 # only when `debug_assertions` is off — so a debug binary packaged by mistake is
 # a console subsystem one, and a console window behind the application is a
 # defect this project has already found by hand once. It is the cheapest check
 # in this file and it guards the one thing here that cost an eye to notice.
-$pe = [System.IO.File]::ReadAllBytes($Binary)
-$peOffset = [BitConverter]::ToInt32($pe, 0x3C)
-$machine = [BitConverter]::ToUInt16($pe, $peOffset + 4)
-$subsystem = [BitConverter]::ToUInt16($pe, $peOffset + 92)
-if ($machine -ne 0x8664) {
-    Refuse ("$Binary is machine 0x{0:X4}, and AppxManifest declares x64" -f $machine)
-}
-if ($subsystem -ne 2) {
-    Refuse "$Binary is not a Windows GUI subsystem executable (subsystem $subsystem) - a debug build is a console one, and packaging that puts a console window behind the application"
+foreach ($binary in $binaries) {
+    $pe = [System.IO.File]::ReadAllBytes($binary)
+    $peOffset = [BitConverter]::ToInt32($pe, 0x3C)
+    $machine = [BitConverter]::ToUInt16($pe, $peOffset + 4)
+    $subsystem = [BitConverter]::ToUInt16($pe, $peOffset + 92)
+    if ($machine -ne 0x8664) {
+        Refuse ("$binary is machine 0x{0:X4}, and AppxManifest declares x64" -f $machine)
+    }
+    if ($subsystem -ne 2) {
+        Refuse "$binary is not a Windows GUI subsystem executable (subsystem $subsystem) - a debug build is a console one, and packaging that puts a console window behind the application"
+    }
 }
 
 # The imports, because a DLL that is not part of Windows has to already be on
@@ -283,9 +289,11 @@ if ($subsystem -ne 2) {
 # Visual C++ Redistributable, is on every machine here and not on a clean
 # Windows. The check is its own script because CI runs it too, and it
 # is here because this is the last place a bad binary can still be stopped.
-& (Join-Path $here 'check-imports.ps1') -Binary $Binary
-if ($LASTEXITCODE -ne 0) {
-    Refuse "$Binary imports a DLL that does not ship with Windows - see above"
+foreach ($binary in $binaries) {
+    & (Join-Path $here 'check-imports.ps1') -Binary $binary
+    if ($LASTEXITCODE -ne 0) {
+        Refuse "$binary imports a DLL that does not ship with Windows - see above"
+    }
 }
 
 # --- the tools --------------------------------------------------------------
@@ -314,7 +322,18 @@ $stage = Join-Path $OutDir 'msix-stage'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $stage 'Assets') -Force | Out-Null
 
-Copy-Item $Binary (Join-Path $stage 'slipcase-desktop.exe')
+# Side by side: each starts the other from its own directory.
+Copy-Item $binaries $stage
+
+# Beside the programs rather than under Assets: the tray loads these by path at
+# run time and falls back to a stock icon where one is missing, so a missing
+# file is looked for here. The colour is what the icon says, and a package with
+# only the plain one would say that everything is fine whatever had happened.
+foreach ($state in '', '-working', '-yellow', '-orange', '-red') {
+    $icon = Join-Path $here "slipcase-open$state.ico"
+    if (-not (Test-Path $icon)) { Refuse "no $icon - run packaging/windows/make-state-icons.ps1" }
+    Copy-Item $icon $stage
+}
 
 # The five images the manifest names. They are committed artifacts built by
 # `make-ico` from the same drawing every platform's icon comes from, and they
@@ -431,7 +450,7 @@ Write-Host "built $package"
 Write-Host "  identity  $($identity.Name)"
 Write-Host "  publisher $($publisher)"
 Write-Host "  version   $version"
-Write-Host "  from      $Binary"
+Write-Host "  from      $($binaries -join ', ')"
 # Said out loud because the package name is deterministic, so a plain run
 # overwrites a signed package of the same version with an unsigned one and says
 # nothing about it. Deployment then fails 0x800B0100, "no signature was present",

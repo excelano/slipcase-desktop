@@ -423,7 +423,7 @@ mod tests {
         // Read from the file rather than restated, because a copy of the names
         // in a test is a third place for them to disagree.
         let admx = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("packaging/windows/policy/SlipcaseOpen.admx");
+            .join("../packaging/windows/policy/SlipcaseOpen.admx");
         let text =
             std::fs::read_to_string(&admx).unwrap_or_else(|e| panic!("{}: {e}", admx.display()));
 

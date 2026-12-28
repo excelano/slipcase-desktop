@@ -198,7 +198,7 @@ mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
 # the ten sizes `iconutil` wants. Downsampling a 1024-pixel raster is a
 # different thing from upsampling a 64-pixel one, which is the trap the
 # viewer's script records.
-source_png="${root}/packaging/windows/assets/slipcase.scale-400.png"
+source_png="${root}/../packaging/windows/assets/slipcase.scale-400.png"
 [ -f "$source_png" ] || { echo "build-app.sh: no icon source at $source_png" >&2; exit 1; }
 iconset="${stage}/slipcase-open.iconset"
 mkdir -p "$iconset"
@@ -309,7 +309,8 @@ if [ -n "$key_id" ]; then
     shipping="${stage}/shipping"
     mkdir -p "$shipping"
     ditto "$app" "${shipping}/Slipcase Open.app"
-    cp "${root}/packaging/man/slipcase-open.1" "$shipping"
+    sed "s/@VERSION@/${version}/" "${root}/../packaging/debian/slipcase-open.1.in" \
+        > "${shipping}/slipcase-open.1"
     zip="${outdir}/slipcase-open-${version}-macos.zip"
     rm -f "$zip"
     ditto -c -k --sequesterRsrc "$shipping" "$zip"

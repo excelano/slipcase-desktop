@@ -11,7 +11,7 @@
 [CmdletBinding()]
 param(
     [string] $Prefix = (Join-Path $env:LOCALAPPDATA 'Programs\Slipcase'),
-    # Leave the installed executable and icon where they are.
+    # Leave the installed executables and icons where they are.
     [switch] $KeepFiles
 )
 
@@ -132,7 +132,9 @@ $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Slipca
 if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force -Confirm:$false }
 
 if (-not $KeepFiles) {
-    foreach ($name in $exeName, 'slipcase.ico') {
+    foreach ($name in $exeName, 'slipcase-open.exe', 'slipcase.ico', 'slipcase-open.ico',
+             'slipcase-open-working.ico', 'slipcase-open-yellow.ico',
+             'slipcase-open-orange.ico', 'slipcase-open-red.ico') {
         $path = Join-Path $Prefix $name
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -Confirm:$false }
     }

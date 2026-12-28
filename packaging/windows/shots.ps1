@@ -41,8 +41,8 @@ param(
     [switch] $Reference,
     [string] $OutDir,
     # The packaged application, as `<PackageFamilyName>!<ApplicationId>`. With
-    # it the frames are of the package a person installs; without it the shell
-    # decides, which is right only where nothing else claims `.slpc`.
+    # it the frames are of the package a person installs; without it they are
+    # of the copy `install.ps1` made.
     [string] $Aumid,
     # Which language's set to take. The listing is in two, and a German listing
     # showing an English window is a German listing of somebody else's
@@ -122,11 +122,12 @@ function New-ArrivedContainer {
 
 # --- the shots --------------------------------------------------------------
 
-# How each container is opened. With an AUMID the packaged build answers, which
-# is what a person installs; without one the shell's association does.
+# How each container is shown. With an AUMID the packaged build answers, which
+# is what a person installs; without one the side-loaded copy `install.ps1` made
+# does. Not the association: a double-click opens the document.
 function Opens([string] $path) {
-    if ($Aumid) { return @('package', $Aumid, $path) }
-    return @('shell', $path)
+    if ($Aumid) { return @('package', $Aumid, 'view', $path) }
+    return @('exe', (Join-Path $env:LOCALAPPDATA 'Programs\Slipcase\slipcase-desktop.exe'), $path)
 }
 
 function Get-Shots {

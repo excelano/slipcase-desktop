@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The MSIX package manifest, templated the way `control.in` and `Info.plist.in`
-  are. `build-msix.ps1`, which does not exist yet, substitutes the placeholders
-  below; nothing here is meant to be edited per build.
+  are. `build-msix.ps1` substitutes the placeholders below; nothing here is meant to be edited per build.
 
   WHAT MUST COME FROM PARTNER CENTER, AND WHY IT CANNOT BE GUESSED
 
@@ -19,6 +18,12 @@
 
   WHAT IS DECIDED HERE
 
+  One application entry, and it runs `slipcase-open.exe`. A package may declare
+  `.slpc` once, and an upgrade keeps a person's chosen default only while the
+  association stays on the entry with the Id it has always had, `Slipcase`. So
+  the program a double-click needs is the one the Start tile starts too, and
+  with no arguments it starts the window, which is beside it in the package.
+
   The file-type association mirrors what `install.ps1` writes to `HKCU` for a
   side-loaded install, so a packaged Slipcase and an installed-from-source one
   claim the same extension under the same content type and the same friendly
@@ -26,8 +31,9 @@
   win with nothing to explain it.
 
   No capabilities beyond `runFullTrust`. This application makes no network call,
-  needs no broad filesystem access — it opens the file it was launched with and
-  writes where a person points a save dialog — and asks for no device. A
+  needs no broad filesystem access — it opens the file it was launched with,
+  keeps its sessions in its own per-user state, and writes where a person points
+  a save dialog — and asks for no device. A
   capability requested and unused is a question at certification with no good
   answer, and it is what a person reads on the store page before installing.
 
@@ -37,8 +43,11 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap2="http://schemas.microsoft.com/appx/manifest/uap/windows10/2"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap uap2 uap3 desktop rescap">
 
   <Identity
     Name="@IDENTITY_NAME@"
@@ -50,7 +59,7 @@
     <DisplayName>Slipcase</DisplayName>
     <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Open a Slipcase container, read and edit the flyleaf travelling with its content file, and hand the content file to whatever opens that kind of file.</Description>
+    <Description>Open the document in a Slipcase container, have your edits written back into it, and read and edit the flyleaf that travels with it.</Description>
   </Properties>
 
   <Dependencies>
@@ -100,12 +109,12 @@
   <Applications>
     <Application
       Id="Slipcase"
-      Executable="slipcase-desktop.exe"
+      Executable="slipcase-open.exe"
       EntryPoint="Windows.FullTrustApplication">
 
       <uap:VisualElements
         DisplayName="Slipcase"
-        Description="Open a Slipcase container and hand its content file to whatever opens that kind of file."
+        Description="Open the document in a Slipcase container and read and edit its flyleaf."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -119,14 +128,30 @@
              `windows.yml` checks the committed copy still matches its
              generator. -->
         <uap:Extension Category="windows.fileTypeAssociation">
-          <uap:FileTypeAssociation Name="slpc">
+          <uap3:FileTypeAssociation Name="slpc">
             <uap:SupportedFileTypes>
               <uap:FileType ContentType="application/vnd.excelano.slipcase+zip">.slpc</uap:FileType>
             </uap:SupportedFileTypes>
             <uap:DisplayName>Slipcase Container</uap:DisplayName>
             <uap:Logo>Assets\slipcase.png</uap:Logo>
-          </uap:FileTypeAssociation>
+            <!-- A double-click passes the path alone, and what it opens is the
+                 person's setting. Each verb says which it means. -->
+            <uap2:SupportedVerbs>
+              <uap3:Verb Id="viewflyleaf" Parameters="view &quot;%1&quot;">View flyleaf</uap3:Verb>
+              <uap3:Verb Id="opencontent" Parameters="open &quot;%1&quot;">Open content file</uap3:Verb>
+            </uap2:SupportedVerbs>
+          </uap3:FileTypeAssociation>
         </uap:Extension>
+        <!-- The command line. The programs under WindowsApps cannot be run by
+             path, so without this no verb is reachable from a prompt. -->
+        <uap3:Extension
+          Category="windows.appExecutionAlias"
+          Executable="slipcase-open.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="slipcase-open.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>

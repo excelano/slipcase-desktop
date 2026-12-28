@@ -193,10 +193,10 @@ fn main() -> ExitCode {
             container,
             report: false,
         })),
-        // Neither a verb nor a container. On Windows that is the Start tile
-        // being clicked, which DESIGN §12 answers with the standing list; a
-        // packaged application whose tile does nothing is the first thing a
-        // person sees of it. Everywhere else it is a command missing its verb.
+        // Neither a verb nor a container. On Windows that is the Start tile,
+        // which belongs to this program because a package has one application
+        // entry and the association needs it; what the tile is for is the
+        // window. Everywhere else it is a command missing its verb.
         (None, None) => {
             if cfg!(windows) {
                 None
@@ -221,13 +221,12 @@ fn main() -> ExitCode {
                 Ok(())
             }
             Some(Verb::Open(a)) => open(&root, &door, &a),
-            Some(Verb::View(a)) => window::show(Some(&a.container))
-                .map_err(|e| format!("the window could not be started: {e}").into()),
+            Some(Verb::View(a)) => window::show(Some(&a.container)).map_err(|e| could_not_show(&e)),
             Some(Verb::Sessions) => sessions(&root, &door),
             Some(Verb::Close(a)) => close(&door, &a),
             Some(Verb::Recover(a)) => recover_one(&root, &door, &a),
             Some(Verb::Policy) => settings(&root, &door),
-            None => stand_by(&root, &door),
+            None => window::show(None).map_err(|e| could_not_show(&e)),
         }
     }();
     match outcome {
@@ -243,6 +242,10 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn could_not_show(e: &std::io::Error) -> Box<dyn std::error::Error> {
+    format!("the window could not be started: {e}").into()
 }
 
 /// Whether a double-click on this container is for the window: because the
@@ -747,7 +750,7 @@ fn settings(root: &Path, door: &Path) -> Fallible {
 /// a prompt that never returned would be a worse command than the one it
 /// replaced.
 ///
-/// Everything else — a double-click, the Start tile, the context menu — has no
+/// Everything else — a double-click, the context menu, the window — has no
 /// terminal and gets an icon that stays until it is asked to leave.
 fn standing(typed: bool) -> Box<dyn present::Standing> {
     if typed {
@@ -794,58 +797,6 @@ fn from_a_command_line() -> bool {
 #[cfg(not(windows))]
 fn from_a_command_line() -> bool {
     std::io::stderr().is_terminal()
-}
-
-/// Stand by with the standing list and nothing open.
-///
-/// **The Start tile**, which is what a packaged product does when somebody
-/// clicks the thing they installed and has no container in mind. It puts up the
-/// icon and waits; every other invocation reaches the same place by opening
-/// something first.
-///
-/// The earlier version of this comment claimed this was the *only* invocation
-/// that outlived its work, on the reasoning that otherwise every container
-/// opened in a morning would leave an icon behind. That reasoning was wrong,
-/// and the front door is why: the second double-click hands over to the
-/// instance the first one started, so a morning's containers are one icon and
-/// not ten. There was never a pile to prevent.
-///
-/// Where an instance is already running there is already an icon, so this hands
-/// over and says nothing rather than raising a second one.
-///
-/// # Errors
-///
-/// Where the front door cannot be bound or served.
-fn stand_by(root: &Path, door: &Path) -> Fallible {
-    #[cfg(windows)]
-    {
-        if hand_over(door, &Request::Ping)?.is_some() {
-            return Ok(());
-        }
-        let Ok(listener) = endpoint::bind(door) else {
-            // Somebody bound it between the two calls, which means there is an
-            // instance and therefore a tray. Nothing to say.
-            return Ok(());
-        };
-        let channel = channel();
-        let source = policy::for_this_platform();
-        let volume = policy::resolve(&source)
-            .map(|e| e.notify)
-            .unwrap_or_default();
-        let outside = Outside::new(&source, &Host, channel.as_ref()).saying(volume);
-        let _ = resident::sweep(root, &[]);
-        let mut instance = Resident::new(root);
-        let standing = standing(from_a_command_line());
-        resident::run(listener, &mut instance, &outside, standing.as_ref())?;
-        instance.stand_down(&outside);
-        see_out(&outside, from_a_command_line());
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (root, door);
-        Err("no standing list on this platform".into())
-    }
 }
 
 /// Join the console of whoever started this, where there is one.

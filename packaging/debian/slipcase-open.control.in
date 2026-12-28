@@ -1,0 +1,13 @@
+Package: slipcase-open
+Source: slipcase-desktop
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: David M. Anderson <david.anderson@excelano.com>
+Installed-Size: @SIZE@
+Section: oldlibs
+Priority: optional
+Homepage: https://excelano.com/slipcase-desktop/
+Depends: slipcase-desktop (>= @VERSION@)
+Description: transitional package for slipcase-desktop
+ slipcase-open is part of the slipcase-desktop package. This package installs
+ it on upgrade and can be removed afterwards.

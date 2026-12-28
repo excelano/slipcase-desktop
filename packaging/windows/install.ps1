@@ -1,6 +1,6 @@
 # Install the Windows integration DESIGN.md §8 describes: the extension, the
-# media type, the icon, and the entry that opens a container. Optionally the
-# executable alongside them.
+# media type, the icons, and the entries that open a container. Optionally the
+# two executables alongside them.
 #
 # Per-user, under HKCU and %LOCALAPPDATA%, which is the counterpart of the
 # Linux script's default of ~/.local: no administrator, and nothing written
@@ -17,11 +17,11 @@ param(
     # Where to install. The default is the per-user location Windows names for
     # applications that do not go through an installer service.
     [string] $Prefix = (Join-Path $env:LOCALAPPDATA 'Programs\Slipcase'),
-    # The executable to install. With neither this nor -NoBinary, a built one
-    # is looked for.
-    [string] $Binary,
+    # Where slipcase-desktop.exe and slipcase-open.exe are. With neither this
+    # nor -NoPrograms, a built pair is looked for.
+    [string] $Programs,
     # Install the integration only.
-    [switch] $NoBinary
+    [switch] $NoPrograms
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +44,7 @@ $progId = 'Excelano.Slipcase'
 $typeName = 'Slipcase Container'
 $appName = 'Slipcase'
 $exeName = 'slipcase-desktop.exe'
+$openName = 'slipcase-open.exe'
 $iconName = 'slipcase.ico'
 
 # --- writing to the registry ------------------------------------------------
@@ -81,13 +82,19 @@ function Remove-Key {
     }
 }
 
-# --- the executable ---------------------------------------------------------
+# --- the executables --------------------------------------------------------
 
 # Cargo is asked where its target directory is rather than guessed at, because
 # `[build] target-dir` in a Cargo configuration file moves it and no
 # environment variable then says so. The Linux script learned this the hard way
 # and this one inherits the lesson rather than repeating it.
-function Find-Binary {
+function Test-Pair {
+    param([string] $Directory)
+    return (Test-Path -LiteralPath (Join-Path $Directory $exeName)) -and
+        (Test-Path -LiteralPath (Join-Path $Directory $openName))
+}
+
+function Find-Programs {
     $targetDir = $null
     if (Get-Command cargo -ErrorAction SilentlyContinue) {
         Push-Location (Join-Path $here '..\..')
@@ -100,20 +107,20 @@ function Find-Binary {
     if (-not $targetDir) { $targetDir = Join-Path $here '..\..\target' }
 
     foreach ($built in 'release', 'debug') {
-        $candidate = Join-Path $targetDir "$built\$exeName"
-        if (Test-Path -LiteralPath $candidate) { return (Resolve-Path -LiteralPath $candidate).Path }
+        $candidate = Join-Path $targetDir $built
+        if (Test-Pair $candidate) { return (Resolve-Path -LiteralPath $candidate).Path }
     }
     return $null
 }
 
-$foundBinary = $null
-if ($NoBinary) {
+$foundPrograms = $null
+if ($NoPrograms) {
     # Nothing to find.
-} elseif ($Binary) {
-    if (-not (Test-Path -LiteralPath $Binary)) { throw "install.ps1: $Binary is not there" }
-    $foundBinary = (Resolve-Path -LiteralPath $Binary).Path
+} elseif ($Programs) {
+    if (-not (Test-Pair $Programs)) { throw "install.ps1: $Programs does not hold both $exeName and $openName" }
+    $foundPrograms = (Resolve-Path -LiteralPath $Programs).Path
 } else {
-    $foundBinary = Find-Binary
+    $foundPrograms = Find-Programs
 }
 
 # --- the files --------------------------------------------------------------
@@ -126,6 +133,8 @@ if (-not (Test-Path -LiteralPath $iconSource)) {
 }
 $installedIcon = Join-Path $Prefix $iconName
 Copy-Item -LiteralPath $iconSource -Destination $installedIcon -Force
+# The tray's icons, which slipcase-open loads from beside itself.
+Copy-Item -Path (Join-Path $here 'slipcase-open*.ico') -Destination $Prefix -Force
 
 # The uninstaller is copied in rather than run from the repository, because the
 # Add/Remove Programs entry below points at it and a checkout is not something
@@ -134,7 +143,8 @@ Copy-Item -LiteralPath (Join-Path $here 'uninstall.ps1') `
           -Destination (Join-Path $Prefix 'uninstall.ps1') -Force
 
 $installedExe = Join-Path $Prefix $exeName
-if ($foundBinary) {
+$installedOpen = Join-Path $Prefix $openName
+if ($foundPrograms) {
     # An upgrade over a running copy is the one failure here a person meets in
     # the ordinary course of things, and Windows will not let a running
     # executable be overwritten. Left to itself the script stops with a .NET
@@ -143,20 +153,22 @@ if ($foundBinary) {
     # registry stage, so nothing was left half-registered, and that part is
     # worth keeping exactly as it is.
     try {
-        Copy-Item -LiteralPath $foundBinary -Destination $installedExe -Force
+        foreach ($name in $exeName, $openName) {
+            Copy-Item -LiteralPath (Join-Path $foundPrograms $name) -Destination (Join-Path $Prefix $name) -Force
+        }
     } catch [System.IO.IOException] {
-        $running = Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($exeName)) `
+        $running = Get-Process -Name 'slipcase-desktop', 'slipcase-open' `
                                -ErrorAction SilentlyContinue |
-                   Where-Object { $_.Path -eq $installedExe }
+                   Where-Object { $_.Path -in $installedExe, $installedOpen }
         if ($running) {
-            throw "install.ps1: Slipcase is running from $installedExe, so it cannot be replaced. " +
-                  "Close it and run this again. Nothing has been changed."
+            throw "install.ps1: Slipcase is running from $Prefix, so it cannot be replaced. " +
+                  "Close it, quit its icon by the clock, and run this again."
         }
         throw
     }
-    Write-Output "installed $installedExe from $foundBinary"
+    Write-Output "installed $exeName and $openName into $Prefix from $foundPrograms"
 } elseif (-not (Test-Path -LiteralPath $installedExe)) {
-    Write-Warning "no executable installed; the association will point at $installedExe, which is not there yet"
+    Write-Warning "no programs installed; the association will point into $Prefix, where they are not yet"
 }
 
 
@@ -171,7 +183,13 @@ $classes = 'Software\Classes'
 Set-RegistryValue "$classes\$progId" '' $typeName
 Set-RegistryValue "$classes\$progId" 'FriendlyTypeName' $typeName
 Set-RegistryValue "$classes\$progId\DefaultIcon" '' "$installedIcon,0"
-Set-RegistryValue "$classes\$progId\shell\open\command" '' "`"$installedExe`" `"%1`""
+# A double-click passes the path alone, and what it opens is the person's
+# setting. The other two say which they mean, and are what the package declares.
+Set-RegistryValue "$classes\$progId\shell\open\command" '' "`"$installedOpen`" `"%1`""
+Set-RegistryValue "$classes\$progId\shell\viewflyleaf" '' 'View flyleaf'
+Set-RegistryValue "$classes\$progId\shell\viewflyleaf\command" '' "`"$installedOpen`" view `"%1`""
+Set-RegistryValue "$classes\$progId\shell\opencontent" '' 'Open content file'
+Set-RegistryValue "$classes\$progId\shell\opencontent\command" '' "`"$installedOpen`" open `"%1`""
 
 # The application behind the type. `ApplicationName` is the first place the
 # shell looks for a name a person recognises, and the first place this

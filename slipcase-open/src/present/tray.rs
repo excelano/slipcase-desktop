@@ -241,7 +241,7 @@ fn icon_data(hwnd: HWND, icon: Option<HICON>) -> NOTIFYICONDATAW {
 ///
 /// **The same drawing every time, tinted.** A person recognises the shape and
 /// then reads the colour; two drawings would make them read the shape instead,
-/// which is slower and says less. `packaging/windows/make-ico.ps1` renders the
+/// which is slower and says less. `packaging/windows/make-state-icons.ps1` renders the
 /// set from the one piece of artwork and the files are checked in.
 const fn artwork(mood: Mood) -> &'static str {
     match mood {
