@@ -233,8 +233,8 @@ changelog = "debian/changelog"
 # `/etc` rather than somewhere this package would overwrite.
 assets = [
     ["target/release/slipcase-open", "usr/bin/", "755"],
-    ["packaging/linux/slipcase-open.desktop", "usr/share/applications/", "644"],
-    ["packaging/linux/open.toml", "etc/slipcase/open.toml", "644"],
+    ["../packaging/linux/slipcase-container.desktop", "usr/share/applications/", "644"],
+    ["../packaging/linux/open.toml", "etc/slipcase/open.toml", "644"],
     # cargo-deb compresses anything under `man` on its way in, so this is
     # listed uncompressed and arrives as `.1.gz`. lintian makes its absence a
     # warning and CI fails on warnings, which is the right weight for it:

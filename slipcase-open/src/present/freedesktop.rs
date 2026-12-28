@@ -46,15 +46,13 @@ const OBJECT: &str = "/org/freedesktop/Notifications";
 
 /// The desktop entry the service attributes a notification to, which is how a
 /// shell finds the name and icon to draw beside it. The installed file's
-/// basename, from `packaging/linux/slipcase-open.desktop`; a hint naming an
+/// basename, from `packaging/linux/slipcase-desktop.desktop`; a hint naming an
 /// entry that is not there is ignored rather than refused, so a mismatch here
 /// shows up as an unattributed notification and nothing else.
-const DESKTOP_ENTRY: &str = "slipcase-open";
+const DESKTOP_ENTRY: &str = "slipcase-desktop";
 
-/// Until an icon of this project's own ships with the package. A stock name
-/// rather than nothing, because a missing icon renders as a blank square and
-/// reads as a broken notification.
-const ICON: &str = "document-open";
+/// The application's icon, which the same package installs.
+const ICON: &str = "slipcase-desktop";
 
 /// What each outstanding notification is about, so a signal naming a number can
 /// be turned into an answer naming a session.
@@ -196,7 +194,7 @@ impl Desktop {
         proxy.call(
             "Notify",
             &(
-                "slipcase-open",
+                "Slipcase",
                 0u32,
                 ICON,
                 summary,

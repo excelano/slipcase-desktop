@@ -1,10 +1,11 @@
 #!/bin/sh
-# Install the desktop integration DESIGN.md §8 describes: the desktop entry and
-# the application icon. Optionally the binary alongside them.
+# Install the desktop integration DESIGN.md §8 describes: the two desktop
+# entries and the application icon. Optionally the two programs alongside them,
+# and the machine policy file.
 #
 # The media type and the icon a container is drawn with are not here. They are
 # `slipcase-common`'s, declared once for every Slipcase product because two
-# packages cannot ship one path; install that first, or the entry below has no
+# packages cannot ship one path; install that first, or the entries below have no
 # type to be associated with.
 #
 # For a person installing by hand and for testing the association without
@@ -17,8 +18,9 @@ set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 prefix="${HOME}/.local"
-binary=""
-found_binary=""
+policy=""
+programs=""
+found_programs=""
 
 # SPEC 4's, and the one place this script spells it: the guard below and the
 # advice it prints have to agree, and a rename that reaches one and not the
@@ -27,34 +29,44 @@ media_type='application/vnd.excelano.slipcase+zip'
 
 usage() {
     cat <<'USAGE'
-usage: install.sh [--prefix DIR] [--binary PATH] [--no-binary]
+usage: install.sh [--prefix DIR] [--policy DIR] [--programs DIR] [--no-programs]
 
-  --prefix DIR   where to install (default: ~/.local; use /usr/local for all users)
-  --binary PATH  the executable to install into PREFIX/bin
-  --no-binary    install the desktop integration only
+  --prefix DIR    where to install (default: ~/.local; use /usr/local for all users)
+  --policy DIR    where the machine policy goes (default: none; /etc for a real one)
+  --programs DIR  where the built slipcase-desktop and slipcase-open are
+  --no-programs   install the desktop integration only
 
-With neither --binary nor --no-binary, a built executable is looked for under
-CARGO_TARGET_DIR and ./target, release before debug, and installed if found.
+With neither --programs nor --no-programs, they are looked for where cargo
+builds, release before debug, and installed if both are found.
+
+The policy file is not installed unless asked for. It is the highest layer on
+this platform, and a copy of it under ~/.local would be a control an
+administrator did not put there and cannot see.
 USAGE
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --prefix) prefix="${2:?--prefix needs a directory}"; shift 2 ;;
-        --binary) binary="${2:?--binary needs a path}"; shift 2 ;;
-        --no-binary) binary="none"; shift ;;
+        --policy) policy="${2:?--policy needs a directory}"; shift 2 ;;
+        --programs) programs="${2:?--programs needs a directory}"; shift 2 ;;
+        --no-programs) programs="none"; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "install.sh: unknown argument $1" >&2; usage >&2; exit 2 ;;
     esac
 done
 
-# The executable, where one was not named and one was not refused.
+has_both() {
+    [ -x "$1/slipcase-desktop" ] && [ -x "$1/slipcase-open" ]
+}
+
+# The programs, where they were not named and not refused.
 #
 # Cargo is asked where its target directory is rather than guessed at, because
 # `[build] target-dir` in a Cargo configuration file moves it and no environment
 # variable then says so. Guessing found nothing on the machine this was written
 # on, which is how the guessing came out.
-if [ -z "$binary" ]; then
+if [ -z "$programs" ]; then
     target_dir=""
     if command -v cargo >/dev/null 2>&1; then
         target_dir=$(cd "${here}/../.." && cargo metadata --format-version 1 --no-deps 2>/dev/null |
@@ -62,13 +74,16 @@ if [ -z "$binary" ]; then
     fi
     [ -n "$target_dir" ] || target_dir="${here}/../../target"
 
-    for candidate in "${target_dir}/release/slipcase-desktop" "${target_dir}/debug/slipcase-desktop"
+    for candidate in "${target_dir}/release" "${target_dir}/debug"
     do
-        if [ -x "$candidate" ]; then found_binary="$candidate"; break; fi
+        if has_both "$candidate"; then found_programs="$candidate"; break; fi
     done
-elif [ "$binary" != "none" ]; then
-    [ -x "$binary" ] || { echo "install.sh: $binary is not an executable" >&2; exit 1; }
-    found_binary="$binary"
+elif [ "$programs" != "none" ]; then
+    has_both "$programs" || {
+        echo "install.sh: $programs does not hold both slipcase-desktop and slipcase-open" >&2
+        exit 1
+    }
+    found_programs="$programs"
 fi
 
 mkdir -p \
@@ -77,15 +92,31 @@ mkdir -p \
 
 install -m 0644 "${here}/slipcase-desktop.desktop" \
     "${prefix}/share/applications/slipcase-desktop.desktop"
+install -m 0644 "${here}/slipcase-container.desktop" \
+    "${prefix}/share/applications/slipcase-container.desktop"
+# The entry above under its superseded name, from a prefix written to before.
+rm -f "${prefix}/share/applications/slipcase-open.desktop"
 install -m 0644 "${here}/icons/slipcase-desktop.svg" \
     "${prefix}/share/icons/hicolor/scalable/apps/slipcase-desktop.svg"
 
-if [ -n "$found_binary" ]; then
+if [ -n "$policy" ]; then
+    if [ -e "${policy}/slipcase/open.toml" ]; then
+        echo "left ${policy}/slipcase/open.toml alone; it is already there"
+    else
+        mkdir -p "${policy}/slipcase"
+        install -m 0644 "${here}/open.toml" "${policy}/slipcase/open.toml"
+        echo "installed ${policy}/slipcase/open.toml"
+    fi
+fi
+
+if [ -n "$found_programs" ]; then
     mkdir -p "${prefix}/bin"
-    install -m 0755 "$found_binary" "${prefix}/bin/slipcase-desktop"
-    echo "installed ${prefix}/bin/slipcase-desktop from ${found_binary}"
+    # Side by side: each starts the other from its own directory.
+    install -m 0755 "${found_programs}/slipcase-desktop" "${found_programs}/slipcase-open" \
+        "${prefix}/bin/"
+    echo "installed slipcase-desktop and slipcase-open into ${prefix}/bin from ${found_programs}"
 else
-    echo "no executable installed; slipcase-desktop must be on PATH for the entry to work"
+    echo "no programs installed; slipcase-desktop and slipcase-open must be on PATH for the entries to work"
 fi
 
 # Each is absent on a minimal system and each failure is survivable: the files
@@ -96,7 +127,7 @@ fi
 [ -x "$(command -v gtk-update-icon-cache || true)" ] &&
     gtk-update-icon-cache -q -t -f "${prefix}/share/icons/hicolor" || true
 
-echo "installed the Slipcase desktop entry and application icon under ${prefix}"
+echo "installed the Slipcase desktop entries and application icon under ${prefix}"
 
 # Said rather than assumed. An entry naming a type nothing has declared is an
 # entry no file manager will offer, and the symptom looks like an association

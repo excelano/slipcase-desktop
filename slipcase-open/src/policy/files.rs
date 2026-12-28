@@ -479,7 +479,7 @@ mod tests {
         // package. The file is documentation until an administrator edits it,
         // and this is what says so.
         let shipped =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packaging/linux/open.toml");
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packaging/linux/open.toml");
         assert!(shipped.exists(), "{} is not there", shipped.display());
 
         let files = Files::none().at(Origin::MachinePolicy, &shipped);

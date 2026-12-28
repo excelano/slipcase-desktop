@@ -5,15 +5,18 @@
 # Built with AI assistance (Claude, Anthropic)
 set -eu
 
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 prefix="${HOME}/.local"
-keep_binary=""
+policy=""
+keep_programs=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --prefix) prefix="${2:?--prefix needs a directory}"; shift 2 ;;
-        --keep-binary) keep_binary=yes; shift ;;
+        --policy) policy="${2:?--policy needs a directory}"; shift 2 ;;
+        --keep-programs) keep_programs=yes; shift ;;
         -h|--help)
-            echo "usage: uninstall.sh [--prefix DIR] [--keep-binary]"; exit 0 ;;
+            echo "usage: uninstall.sh [--prefix DIR] [--policy DIR] [--keep-programs]"; exit 0 ;;
         *) echo "uninstall.sh: unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -23,9 +26,22 @@ done
 # every other Slipcase product on the machine.
 rm -f \
     "${prefix}/share/applications/slipcase-desktop.desktop" \
+    "${prefix}/share/applications/slipcase-container.desktop" \
     "${prefix}/share/icons/hicolor/scalable/apps/slipcase-desktop.svg"
 
-[ -n "$keep_binary" ] || rm -f "${prefix}/bin/slipcase-desktop"
+[ -n "$keep_programs" ] || rm -f "${prefix}/bin/slipcase-desktop" "${prefix}/bin/slipcase-open"
+
+# Only where it was asked for and nobody has edited it. It is an
+# administrator's file, and an uninstall is no reason to lose what they wrote.
+if [ -n "$policy" ] && [ -e "${policy}/slipcase/open.toml" ]; then
+    if cmp -s "${here}/open.toml" "${policy}/slipcase/open.toml"; then
+        rm -f "${policy}/slipcase/open.toml"
+        rmdir "${policy}/slipcase" 2>/dev/null || true
+        echo "removed ${policy}/slipcase/open.toml, which was untouched"
+    else
+        echo "left ${policy}/slipcase/open.toml alone; it has been edited"
+    fi
+fi
 
 [ -x "$(command -v update-desktop-database || true)" ] &&
     update-desktop-database "${prefix}/share/applications" || true

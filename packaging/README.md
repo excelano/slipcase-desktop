@@ -8,15 +8,21 @@ rather than assumed.
 
 ## linux
 
-The freedesktop half: the desktop entry and the application icon. Install it
-into a prefix, which defaults to `~/.local`:
+The freedesktop half: two desktop entries, the application icon, and the machine
+policy file. Install it into a prefix, which defaults to `~/.local`:
 
     ../slipcase-common/install.sh
+    cargo build --release --workspace
     ./packaging/linux/install.sh
-    ./packaging/linux/install.sh --prefix /usr/local     # for everyone
+    ./packaging/linux/install.sh --prefix /usr/local --policy /etc   # for everyone
     ./packaging/linux/uninstall.sh
 
-The script installs the executable too, found by asking `cargo metadata` where
+`slipcase-container.desktop` opens the content file and `slipcase-desktop.desktop`
+opens the window. Both claim the type. With no choice of the person's own, GIO
+takes the first claimant by file name, so the names decide what a double-click
+does.
+
+The script installs both executables too, found by asking `cargo metadata` where
 the target directory is, because `[build] target-dir` in a Cargo configuration
 file can move it and no environment variable then says so.
 
@@ -25,7 +31,7 @@ Check that it took:
     xdg-mime query filetype some.slpc
     # application/vnd.excelano.slipcase+zip
     xdg-mime query default application/vnd.excelano.slipcase+zip
-    # slipcase-desktop.desktop
+    # slipcase-container.desktop
 
 Before the media type is installed a `.slpc` reports as `application/zip`, which
 is true and useless: it is what every Slipcase is underneath.
