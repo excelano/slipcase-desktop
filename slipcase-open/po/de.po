@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-28 15:07-0600\n"
+"POT-Creation-Date: 2026-12-29 14:52-0600\n"
 "PO-Revision-Date: 2026-09-09 13:31-0500\n"
 "Last-Translator: David M. Anderson <david.anderson@excelano.com>\n"
 "Language-Team: German\n"
@@ -103,8 +103,8 @@ msgid "It had been edited after the session holding it stopped."
 msgstr "Es wurde bearbeitet, nachdem die Sitzung, die es hielt, beendet war."
 
 #: src/resident.rs:307
-msgid "{name} is already open; brought forward."
-msgstr "{name} ist bereits geöffnet; nach vorn geholt."
+msgid "{name}: opened again."
+msgstr "{name}: erneut geöffnet."
 
 #: src/resident.rs:315
 msgid "could not bring it forward: {reason}"

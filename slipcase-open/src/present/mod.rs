@@ -194,7 +194,8 @@ impl Standing for Nowhere {
 /// getting nothing back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weight {
-    /// Happens on its own, with nobody waiting on it. A write-back is this.
+    /// Happens on its own, with nobody waiting on it, or shows for itself. A
+    /// write-back is the first; a document that opened is the second.
     /// The only weight a threshold may drop.
     Routine,
     /// The answer to something the person just did — a button pressed, a verb

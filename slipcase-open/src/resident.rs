@@ -303,8 +303,8 @@ impl Resident {
                 Ok(()) => say(
                     voice,
                     outside,
-                    Report::ordinary(fill(
-                        t("{name} is already open; brought forward."),
+                    Report::routine(fill(
+                        t("{name}: opened again."),
                         &[("name", &open.session().display_name())],
                     )),
                 ),
@@ -1266,7 +1266,7 @@ mod tests {
         ok(r.handle(opening(c.clone()), &w.outside()));
         let again = ok(r.handle(opening(c.clone()), &w.outside()));
 
-        assert!(again[0].contains("already open"), "{again:?}");
+        assert!(again[0].contains("opened again"), "{again:?}");
         assert_eq!(session::scan(&root).unwrap().len(), 1);
         // Brought forward means launched again, which is what a second
         // double-click does everywhere else.
@@ -1286,7 +1286,7 @@ mod tests {
 
         ok(r.handle(opening(c), &w.outside()));
         let again = ok(r.handle(opening(link), &w.outside()));
-        assert!(again[0].contains("already open"), "{again:?}");
+        assert!(again[0].contains("opened again"), "{again:?}");
         assert_eq!(session::scan(&root).unwrap().len(), 1);
     }
 
@@ -1336,7 +1336,7 @@ mod tests {
         assert!(saved() >= 1, "nothing was written back");
 
         let again = ok(r.handle(opening(c), &w.outside()));
-        assert!(again[0].contains("already open"), "{again:?}");
+        assert!(again[0].contains("opened again"), "{again:?}");
         assert_eq!(session::scan(&root).unwrap().len(), 1);
     }
 
@@ -1859,6 +1859,28 @@ mod tests {
         ok(r.handle(announcing(loud), &w.loud()));
         assert!(
             w.channel.said().contains("loud.pdf is open"),
+            "{}",
+            w.channel.said()
+        );
+    }
+
+    #[test]
+    fn opening_again_is_announced_only_where_everything_is() {
+        // The document coming up is the answer, as it is for a first open. At
+        // the default volume a banner on top of it is chatter.
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("sessions");
+        let c = container(tmp.path(), "report.pdf", b"a");
+        let w = World::new();
+        let mut r = Resident::new(&root);
+
+        ok(r.handle(announcing(c.clone()), &w.outside()));
+        ok(r.handle(announcing(c.clone()), &w.outside()));
+        assert!(w.channel.reports().is_empty(), "{:?}", w.channel.reports());
+
+        ok(r.handle(announcing(c), &w.loud()));
+        assert!(
+            w.channel.said().contains("opened again"),
             "{}",
             w.channel.said()
         );

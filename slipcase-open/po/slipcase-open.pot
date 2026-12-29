@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-28 15:27-0600\n"
+"POT-Creation-Date: 2026-12-29 14:52-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -99,7 +99,7 @@ msgid "It had been edited after the session holding it stopped."
 msgstr ""
 
 #: src/resident.rs:307
-msgid "{name} is already open; brought forward."
+msgid "{name}: opened again."
 msgstr ""
 
 #: src/resident.rs:315
