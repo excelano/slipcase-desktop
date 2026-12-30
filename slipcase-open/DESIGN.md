@@ -1,4 +1,4 @@
-# slipcase-open — design
+# slipcase-open: design
 
 The design of `slipcase-open`, section by section, with the reason for each
 decision. §17 lists what is left to implementation.
@@ -87,8 +87,8 @@ answers in one line so that the card can say what happened.
 5. Launch via the platform's attachment-aware execution path.
 6. Register a session and watch the containing directory for modification.
 7. On modification, repack into the container.
-8. On session close, do a final repack — or offer one, if no modification was
-   ever seen — and remove the session directory, unless the application is
+8. On session close, do a final repack (or offer one, if no modification was
+   ever seen) and remove the session directory, unless the application is
    still working in it (§6.2).
 
 ### 5.1 Policy keys on the extension, and content sniffing is not a control
@@ -114,13 +114,13 @@ apart.
 
 **Policy therefore allowlists extensions.** That is what the platforms dispatch
 on, it is the vocabulary administrators already write AppLocker and attachment
-manager rules in, and it needs no shipped table mapping names to types — a rule
+manager rules in, and it needs no shipped table mapping names to types, a rule
 `slipcase-desktop` states as DESIGN §3 and holds to by asking the platform
 rather than carrying its own map.
 
 **One narrow content check survives, and it is not a policy check.** The bytes
-are read far enough to see whether the content file is an executable image —
-MZ/PE, ELF, Mach-O — or a script with a shebang, under an extension that is none
+are read far enough to see whether the content file is an executable image
+(MZ/PE, ELF, Mach-O) or a script with a shebang, under an extension that is none
 of those. Nothing else is reported: a `.docx` sniffing as a ZIP is noise and
 goes unmentioned.
 
@@ -137,7 +137,7 @@ why sniffing cannot be the control still holds: the allowlist decides what may
 be opened, this check admits nothing, and a content file that gets past it has
 been permitted by policy and not by inspection. All it can do is say *no* to
 something policy already allowed. That is a veto, and a veto needs none of the
-precision a control would — it is allowed to be narrow, and this one is.
+precision a control would: it is allowed to be narrow, and this one is.
 
 Telling the person and standing aside is the alternative, on the reasoning that
 the extension governs what runs so a PDF reader handed a PE image fails on it
@@ -150,7 +150,7 @@ directions: it fires close to never, and when it is wrong the cost is one
 container that will not open and can be renamed.
 
 The refusal comes before the session is created, so the bytes never leave the
-container — no session directory, no content file on disk, no mark, and nothing
+container: no session directory, no content file on disk, no mark, and nothing
 for a later sweep to find. It is said in a way that cannot be missed, which is
 what §12's native dialog is for, and the standing list carries it afterwards in
 the one color reserved for it.
@@ -180,8 +180,8 @@ the shell disagree and the disagreement is the defect. Windows registry keys are
 case-insensitive; shared-mime-info lowercases the filename before matching a
 glob unless that glob is marked case-sensitive. Both fold ASCII and neither does
 anything more elaborate, so full Unicode case folding would have this tool
-drawing distinctions the launch path does not — U+212A folding to `k` is the
-worked example — and each such divergence is a place where policy permits one
+drawing distinctions the launch path does not (U+212A folding to `k` is the
+worked example), and each such divergence is a place where policy permits one
 thing and the shell opens another. Registered types are ASCII in practice, so
 excluding the rest costs little and the refusal can be explained.
 
@@ -300,8 +300,8 @@ survives until they do.
 **Writing back unasked carries a real risk.** The tool was not watching when
 the process died, so it cannot tell a complete save from a half-written one, and
 putting a truncated save over the container is the worst outcome this tool can
-produce. The alternative is not safety, though, it is a question — and a
-question that goes unanswered loses the same edit more quietly, which is why
+produce. The alternative is a question, and a
+question that goes unanswered loses the same edit, which is why
 §9's five-minute withdrawal cannot be the answer. The person pressed Save. Being
 asked afterwards to choose between *write back*, *discard* and *reveal the
 folder* is this tool's own failure handed back to them in vocabulary they never
@@ -309,14 +309,14 @@ asked to learn, and it is the most common way anyone meets this design.
 
 Two things keep the risk small, and they are why the trade is worth making
 rather than merely convenient. Most applications save by writing a sibling and
-renaming over the content file — the behavior §6.1 already relies on to know the
-application is working — so the file is the old bytes or the complete new ones
+renaming over the content file, the behavior §6.1 already relies on to know the
+application is working, so the file is the old bytes or the complete new ones
 and not a prefix of either. And what is written back is *reported*, not done
 silently: the report is not droppable by the notification setting, because
 somebody seeing an outcome that looks wrong while the container is still in
 front of them is the only defense left against the case this accepts.
 
-The three outcomes — sweep it, write it back, ask — are decided by one
+The three outcomes (sweep it, write it back, ask) are decided by one
 exhaustive function over the recovery states rather than by two predicates. What
 they choose between is deleting somebody's directory, writing into somebody's
 container and interrupting them, and a state added later must not fall into one
@@ -334,7 +334,7 @@ matters.** *Has the content file changed* is answerable from the container, and
 is answered there. *Which side changed* is not answerable from either side,
 because both are only observable now and the question is about then; it needs a
 note of a past moment. So the session records what the container held at the two
-moments the two were made to agree — the extraction, and each write-back — and
+moments the two were made to agree (the extraction, and each write-back) and
 nothing else. There is nothing for it to drift from: if it is stale, the answer
 it gives, that the container is not where we left it, is the true one. A session
 that never recorded it, which is one written by an earlier build, is read as
@@ -381,7 +381,7 @@ record pointing at a directory that may not be there.
 
 **The content file sits one level below the record, in a `content/` directory of
 its own.** SPEC §2.3 permits any plain filename, `session.toml` among them, so a
-content file beside the record could overwrite it — a container can be built to
+content file beside the record could overwrite it: a container can be built to
 do that deliberately. And §6.1 reads anything else appearing in the content
 directory as the target application's work, which is a sound inference only
 where this tool put exactly one file there. The record sitting alongside would
@@ -410,16 +410,16 @@ members, as `repack` already does, per SPEC §3.
 regression.** `Destination::in_place` resolves the path first, so a container
 reached through a symbolic link is replaced rather than the link, and takes the
 replacement's permissions from the file being replaced rather than from the
-umask. `commit` then calls `provenance::carry` to move the platform's mark —
-Mark of the Web on Windows — onto the
+umask. `commit` then calls `provenance::carry` to move the platform's mark
+(Mark of the Web on Windows) onto the
 replacement *before* the rename, and fails the commit if the mark cannot be
 carried, so a marked container is never replaced by an unmarked one. The
-ordering of the permission set and the carry is deliberate and was measured: a
+ordering of the permission set and the carry matters: a
 read-only marked container came back from `repack` with no mark, silently and
 with exit zero, because the mode was applied first and the attribute write was
 then denied.
 
-This matters because the naive version looks correct and fails quietly. A plain
+This matters because the naive version looks correct and fails silently. A plain
 `std::fs::rename` is `MoveFileEx`, which carries over neither the target's ACLs
 nor its alternate data streams, and Mark of the Web is an alternate data stream.
 The repack-and-rename that anyone would write first strips the container's trust
@@ -486,12 +486,12 @@ file at that path after the first save, and the next invocation of the same
 container finds no entry and opens the second session all of this exists to
 prevent. The path is stable across replacement and blind to hard links; the
 identity is the opposite. So a lookup matches on either, and the identity is
-re-read after each write-back so that the hard-link half does not quietly lapse
+re-read after each write-back so that the hard-link half does not lapse
 for the rest of a session.
 
 The case where the two keys disagree comes out right rather than by accident.
 After a write-back through one of two hard links, §7 says the other name still
-points at the original holding the old contents — so by then they really are
+points at the original holding the old contents, so by then they really are
 different files, neither key matches, and opening the other one is a new
 session, which is correct.
 
@@ -506,16 +506,16 @@ it.
 container.** A session left behind by a crash is not in the live table, so
 nothing refuses it, but opening a fresh session first would extract the
 container's current content file and leave the recovered edit with nowhere to
-go. So the recovery question comes first — write it back, discard it, or open
-fresh and discard it — and the new session follows the answer.
+go. So the recovery question comes first (write it back, discard it, or open
+fresh and discard it), and the new session follows the answer.
 
 **The front door is a control surface and has to be treated as one.** §10 says
 any value supplied over IPC is a policy bypass, and the requests themselves are
 the same problem: a local process that can reach the endpoint could hand the
 engine a container, close a session before its final repack, or discard a
 recovery item. Restricting the endpoint to the invoking user through the
-platform's own mechanism — a pipe ACL naming their SID on Windows, a socket
-under a directory only they can traverse elsewhere — is a requirement and not a
+platform's own mechanism (a pipe ACL naming their SID on Windows, a socket
+under a directory only they can traverse elsewhere) is a requirement and not a
 hardening measure.
 
 **It exits when nothing is left to watch, and it does not autostart.** The
@@ -525,8 +525,8 @@ case, where the process is dead by definition and recovery-on-next-launch is
 already the answer. What it helps is the other path into recovery, where the
 user closed a session while the editor still had the document open: a live
 process keeps watching that directory and notices the save when it happens,
-rather than leaving the question until somebody next opens a container. Bound it
-— once the siblings are gone and the content file has settled, prompt once, act
+rather than leaving the question until somebody next opens a container. Bound it:
+once the siblings are gone and the content file has settled, prompt once, act
 on the answer, and exit; if nobody answers, the record on disk carries the
 question to the next launch.
 
@@ -534,7 +534,7 @@ question to the next launch.
 Through `org.freedesktop.Notifications` a notification is removed when the
 process that sent it goes, so the buttons stop working at the moment the
 instance exits. Nothing breaks, because the record on disk is the durable half
-and `sessions` reads it — but two things follow. The bound on the linger is the
+and `sessions` reads it, but two things follow. The bound on the linger is the
 only window in which a question can be answered rather than a courtesy on top of
 a durable one, so it is a real interface decision and not a housekeeping
 constant. And the message this leaves in place of a withdrawn
@@ -566,7 +566,7 @@ also the platform that loses the session model.
 
 **Notifications carrying actions are the portable primitive, and they are what
 the design needs.** Buttons in the notification, and a notification that
-persists somewhere the user can return to — with one qualification measured on
+persists somewhere the user can return to, with one qualification measured on
 GNOME and recorded in §8: through `org.freedesktop.Notifications` it persists
 only while the process that sent it lives. Both platforms have both:
 `org.freedesktop.Notifications` has carried an actions parameter for as long as
@@ -647,7 +647,7 @@ that silenced the second would mean pressing a button and getting nothing back.
 So §9's weights carry that distinction and the setting is one word over them.
 
 Two things follow. **A question cannot be quietened**, because it goes through
-the channel's *ask* rather than its *report* and the threshold cannot reach it —
+the channel's *ask* rather than its *report* and the threshold cannot reach it,
 structural rather than a rule to remember, since silencing one would strand a
 content file with nothing to say so until the next launch. And **this key needs
 none of the launch-path discipline below**: it gates no decision, so it is
@@ -658,7 +658,7 @@ it work on both platforms without designing anything: it inherits the registry
 and the precedence, and an administrator can hold a
 fleet quiet through the mechanism already specified. The platforms' own
 per-application notification settings are the blunt version and are not this
-tool's to duplicate — each can switch it off outright. What this
+tool's to duplicate: each can switch it off outright. What this
 key is for is the middle ground neither can express.
 
 **Enforcement happens in the launch path**, immediately before execution and
@@ -703,8 +703,8 @@ not the same thing: a layer permitting nothing says a great deal.
 **The allowlist is not a security boundary.** The `slipcase` CLI is publicly
 distributed and the container is a plain zip; any user can extract the content
 file with standard tools and run it. What this control provides is a guardrail
-against user error and social engineering in the *convenient* path — which is
-where the realistic risk sits — not a barrier against a determined user. The
+against user error and social engineering in the *convenient* path, which is
+where the realistic risk sits, not a barrier against a determined user. The
 actual boundary is application control (AppLocker/WDAC and equivalents).
 
 This must be stated plainly in administrator documentation. An organization that
@@ -738,13 +738,13 @@ platforms, and the container swap is portable too, because
 | Verbs | *View flyleaf* and *Open content file* under the ProgID | Two desktop entries (§4) |
 | Managed policy | Registry `Policies` + ADMX | Root-owned `/etc` |
 
-Structure the differences as a small trait — `launch()`, `propagate_zone()`,
-`effective_policy()`, `present()` — with an implementation per platform, rather than
+Structure the differences as a small trait (`launch()`, `propagate_zone()`,
+`effective_policy()`, `present()`), with an implementation per platform, rather than
 treating cross-platform as a yes/no decision.
 
 **Windows is the reference, which is not a build order.** The trait is defined
-against what Windows requires — an attachment-aware launch, a zone to propagate,
-a policy subtree with an ACL — because a trait shaped around the platform with
+against what Windows requires (an attachment-aware launch, a zone to propagate,
+a policy subtree with an ACL), because a trait shaped around the platform with
 the weakest security story would have to be widened later, and widening a
 security interface after the implementations exist is how the arms drift.
 Which platform is implemented first is a separate question, answered by
@@ -851,8 +851,8 @@ than a distribution requirement.
 
 ## 16. Relationship to the Explorer property handler
 
-The Explorer property handler — surfacing the container's flyleaf as Windows
-properties so that Explorer's built-in faceted search works over `.slpc` files —
+The Explorer property handler, surfacing the container's flyleaf as Windows
+properties so that Explorer's built-in faceted search works over `.slpc` files,
 is a separate piece of work. It shares nothing with this tool but the `slpc`
 dependency.
 

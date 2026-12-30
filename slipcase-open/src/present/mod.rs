@@ -61,7 +61,6 @@ pub struct Listed {
     /// reason a standing list is worth more than a notification: a toast says
     /// what happened once, and this says what is true now.
     pub write_backs: Option<u64>,
-    /// The container it came from.
     pub container: PathBuf,
 }
 
@@ -154,17 +153,10 @@ pub trait Standing {
     /// Whether this surface is itself a reason for the instance to stay.
     ///
     /// **A standing list stands until it is dismissed, and that supersedes
-    /// DESIGN §8's exit rule wherever there is one.** The rule ends an instance
-    /// when no session, no lingering session and no unanswered question remain,
-    /// which was right while the process had no face: there was nothing for it
-    /// to be, so there was no reason for it to be. An icon changes that. It is
-    /// where a warning lives, and a warning that appears in a process already
-    /// on its way out has nowhere to go but a notification somebody may never
-    /// see — which is the whole reason the colours exist.
-    ///
-    /// The cost, said plainly: open one container and a background process
-    /// stays until it is asked to leave. That is the bargain every sync client
-    /// makes, and the icon is what turns it from a surprise into a bargain.
+    /// DESIGN §8's exit rule wherever there is one.** The icon is where a
+    /// warning lives, and a warning in a process already on its way out has
+    /// nowhere to go but a notification somebody may never see. The cost is a
+    /// background process that stays until it is asked to leave.
     ///
     /// Where a terminal started this there is no icon, by [`crate::present`]'s
     /// own rule that the command line is the floor — so that invocation keeps
@@ -247,7 +239,6 @@ impl Report {
         }
     }
 
-    /// Another line of detail.
     #[must_use]
     pub fn and(mut self, line: impl Into<String>) -> Self {
         self.detail.push(line.into());
@@ -284,11 +275,12 @@ impl Choice {
     /// The name this travels under, which a notification hands back rather than
     /// the label. Stable, because a running notification service may hold a
     /// question across an upgrade of this binary.
-    #[must_use]
+    ///
     /// **Never translated.** This is what the notification service is handed
     /// and what it echoes back when a button is pressed, and [`Self::from_key`]
     /// matches on it: a German key would be a button whose press this build
     /// cannot recognise. [`Self::label`] beside it is the half a person reads.
+    #[must_use]
     pub fn key(self) -> &'static str {
         match self {
             Self::WriteBack => "write-back",
@@ -402,25 +394,17 @@ pub trait Channel {
     /// Wait for anything this channel put on the screen that belongs to this
     /// process, before the process ends.
     ///
-    /// **The other half of [`insist`](Self::insist), and it exists because a
-    /// refusal was silently lost.** Measured against the installed package on
-    /// 2026-09-06: a container whose content file is a program, double-clicked with
-    /// no instance already running, produced nothing at all — no box, no window,
-    /// the process gone inside 400ms. With an instance running it produced the
-    /// box every time. The difference is entirely who was left alive: the
-    /// Windows box is a thread, because the resident loop must not stop pumping
-    /// watchers for as long as somebody leaves a dialog up, and an invocation
-    /// that refused and held nothing returns immediately — taking the thread
-    /// down with it before it had drawn.
+    /// **The other half of [`insist`](Self::insist).** The Windows box is on a
+    /// thread, because the resident loop must not stop pumping watchers for as
+    /// long as somebody leaves a dialog up. An invocation that refused and
+    /// holds nothing would otherwise return at once and take the thread down
+    /// before it had drawn. A toast, a freedesktop notification and a line
+    /// written to a terminal all outlive the process, which is why the default
+    /// does nothing.
     ///
-    /// So the rule is not *show it* but *do not leave while it is up*, and that
-    /// is what this is. A channel whose output outlives the process — a toast,
-    /// a freedesktop notification, a line already written to a terminal — has
-    /// nothing to wait for, which is why the default does nothing.
-    ///
-    /// Called at the points where the process is about to end, not after each
+    /// Called where the process is about to end, not after each
     /// [`insist`](Self::insist): the resident loop insists mid-flight and must
-    /// carry on, and the whole reason the box is on a thread is so that it can.
+    /// carry on.
     fn stay_until_seen(&self) {}
 }
 

@@ -87,25 +87,18 @@ fn numbers(_path: &Path, meta: &std::fs::Metadata) -> Option<(u64, u64)> {
 ///
 /// DESIGN §8 names that pair; without it Windows would have no hard-link arm,
 /// which is the case this module exists for.
-/// `std::os::windows::fs::MetadataExt` exposes both and has kept them behind the
-/// unstable `windows_by_handle` feature since 2019, and this crate builds on
-/// stable, so the obvious implementation was never available.
-///
-/// **`same-file` is the other route, and it does not fit.** Its
-/// `Handle` keys on exactly this pair and compares on it, but `key` and the
-/// `Key` type behind it are both private with no accessor, and a `Handle` holds
-/// the file open for as long as it lives. [`Identity`] is owned data held in the
-/// session table across a whole session and printed by `Display`, so the two
-/// numbers have to come out. Measured by reading `same-file-1.0.6/src/win.rs`.
-/// That leaves the call itself, and the `deny` `Cargo.toml` now carries in place
-/// of `forbid` so that this one module can lift it.
+/// `std::os::windows::fs::MetadataExt` exposes both behind the unstable
+/// `windows_by_handle` feature, and this crate builds on stable. `same-file`
+/// keys on this pair, but its `key` is private and its `Handle` holds the file
+/// open for as long as it lives, where [`Identity`] is owned data held across a
+/// whole session and printed. That leaves the call itself, and the `deny` in
+/// `Cargo.toml` that this module lifts.
 ///
 /// **Opened for its attributes and nothing more.** `FILE_READ_ATTRIBUTES` is
 /// what the call needs and the least it can ask for, and the share mode is
 /// `std`'s default of read, write and delete. Nothing here may stand in the way
-/// of the application editing its content file, and measured on 2026-09-01: a
-/// container already held open by another handle for reading and writing still
-/// answers.
+/// of the application editing its content file, and a container already held
+/// open by another handle for reading and writing still answers.
 ///
 /// A zero index is the tell the Unix arm reads from a zero inode, and gets the
 /// same answer — no stable number, so the caller falls back to the canonicalised

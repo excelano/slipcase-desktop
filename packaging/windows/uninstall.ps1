@@ -20,9 +20,8 @@ $ErrorActionPreference = 'Stop'
 $extension = '.slpc'
 $contentType = 'application/vnd.excelano.slipcase+zip'
 
-# What install.ps1 wrote before IANA registered the one above on 2026-09-16.
-# Named here as well as there because an uninstall can meet either: an upgrade
-# removes this key, and a machine that never upgraded still holds it.
+# The deprecated alias an older install wrote. An upgrade removes this key, and
+# a machine that never upgraded still holds it.
 $supersededContentType = 'application/x.slipcase+zip'
 $progId = 'Excelano.Slipcase'
 $exeName = 'slipcase-desktop.exe'
@@ -91,9 +90,7 @@ Remove-Key "$classes\$progId"
 # belongs to the extension and to every application that has ever offered to
 # open one, so removing the tree takes somebody else's offer with it — which is
 # true even of a format that is this product's own, because nothing stops an
-# archive tool offering to open a .slpc. This file removed the tree until the
-# shared install check planted a neighbour and watched it go; segler was made
-# surgical the same day and this is the same rule.
+# archive tool offering to open a .slpc.
 Remove-OurValue "$classes\$extension\OpenWithProgids" $progId ''
 Remove-OurValue "$classes\$extension" '' $progId
 Remove-OurValue "$classes\$extension" 'Content Type' $contentType
@@ -142,11 +139,6 @@ if (-not $KeepFiles) {
     # run is a script emptying the directory it is itself in, and a running
     # script cannot delete itself. Run from a checkout it is not that file, and
     # then the copy is an ordinary file that can go with the rest.
-    #
-    # Both branches were one line until 2026-08-26, when a run from the
-    # checkout left the copy behind and said it was the script now running.
-    # That was untrue and it left a directory this script says it removes, so
-    # the two cases are told apart rather than assumed to be the same one.
     $copy = Join-Path $Prefix 'uninstall.ps1'
     $self = $MyInvocation.MyCommand.Path
     if (Test-Path -LiteralPath $copy) {

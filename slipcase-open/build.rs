@@ -1,20 +1,14 @@
 //! Embed the Windows application manifest, and do nothing else ever.
 //!
-//! This is the crate's only build script, and it exists for one line of XML:
-//! the DPI declaration in `packaging/windows/slipcase.manifest`, which the
-//! certification kit asked for on 2026-09-06 and which this product needs for
-//! its own sake — a message box and a tray icon are the whole of what a person
-//! sees here, and an unaware process has both bitmap-stretched.
+//! It exists for one line of XML, the DPI declaration in
+//! `packaging/windows/slipcase.manifest`: a message box and a tray icon are
+//! what a person sees of this program, and an unaware process has both
+//! bitmap-stretched.
 //!
-//! **Nothing is compiled that was not compiled before.** The usual way to embed
-//! a manifest is `rc.exe` or `windres`, and this project has no resource
-//! compiler and wants none; the tray's icons are loaded from files beside the
-//! binary for the same reason. This prints two linker arguments and the linker
-//! that was already linking the binary does the embedding.
-//!
-//! **A second use for this file is a decision, not a precedent.** The one
-//! opened here is narrow on purpose: a build should need a Rust toolchain and
-//! nothing else.
+//! The usual way to embed a manifest is `rc.exe` or `windres`, and a build
+//! should need a Rust toolchain and nothing else. This prints two linker
+//! arguments, and the linker that was already linking the binary does the
+//! embedding.
 //!
 //! Author: David M. Anderson
 //! Built with AI assistance (Claude, Anthropic)

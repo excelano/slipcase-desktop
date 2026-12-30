@@ -6,10 +6,7 @@
 //! going to have those things is worse than a command run on purpose.
 //!
 //! What it checks that `slpc-rust`'s runner does not is the mapping DESIGN.md
-//! §6 states from what the library answers to what the window shows. At slice 1
-//! the window shows the verdict and nothing else, so the two overlap almost
-//! entirely; the rows of §6 that add a tree and a card are checked here as
-//! slices 2 and 3 land them. What is already this repository's own is that
+//! §6 states from what the library answers to what the window shows, and that
 //! every container built to break a reader produces a rendered state rather
 //! than a panic.
 //!

@@ -64,13 +64,10 @@ pub fn classify(content_name: &str, path: &Path) -> Change {
 /// Whether one of `notify`'s events changed anything.
 ///
 /// **Reading a file is not changing it.** A plain read of the watched
-/// content file emits `Access(Open(Any))` on Linux — measured on
-/// 2026-08-30 — and treating that as a save makes every reader of the
-/// content file a source of spurious write-backs. Anything that reads it
-/// counts: the write-back itself opens the content file, and so does
-/// `recover::state`, which is called once per session by `sessions`.
-/// Running `sessions` in a loop beside an open session produced a repack
-/// per poll before this arm existed.
+/// content file emits `Access(Open(Any))` on Linux, and treating that as a save
+/// makes every reader of the content file a source of spurious write-backs.
+/// Anything that reads it counts: the write-back itself opens the content file,
+/// and so does `recover::state`, which `sessions` calls once per session.
 ///
 /// The repacks are invisible from outside, which is why this is a rule and
 /// a test rather than something anyone would notice: each one writes the
@@ -206,7 +203,7 @@ pub fn siblings_present(dir: &Path, content_name: &str) -> std::io::Result<bool>
     Ok(false)
 }
 
-/// **The stop is waited for, and this is the fix for a measured hang.**
+/// **The stop is waited for, or removing the directory next can hang.**
 ///
 /// `notify`'s watcher drop is fire-and-forget: it posts `Action::Stop`, wakes
 /// its server thread and returns, leaving that thread inside `stop_watch`.
@@ -216,12 +213,9 @@ pub fn siblings_present(dir: &Path, content_name: &str) -> std::io::Result<bool>
 /// re-arms `ReadDirectoryChangesW`, and the re-armed read does not return while
 /// a `remove_dir_all` is walking the same directory.
 ///
-/// Measured 2026-09-07 before this existed: a diagnostic that drops a watch and
-/// then removes the directory wedged 9 runs in 20, one instance parked with
-/// zero CPU for over ten minutes; `Opened::close`, which removes first and
-/// drops after, wedged past a 300-second timeout with the same two stacks.
-/// The ordering alone was never the cure: the 9-in-20 case already dropped
-/// the watch first.
+/// Measured without the wait: dropping a watch and then removing the directory
+/// wedged 9 runs in 20, and removing first and dropping after wedged with the
+/// same two stacks, so the ordering alone is not the cure.
 ///
 /// So the watcher goes, and then this waits for the backend to say the watch
 /// has actually stopped, which is the guarantee the caller needs before
@@ -290,9 +284,7 @@ mod tests {
     fn reading_the_content_file_is_not_a_change_to_it() {
         // Write-back opens the content file to read it, which inotify reports
         // as an access on the watched file. Treating that as a save makes the
-        // write-back its own trigger: measured on 2026-08-30, one edit produced
-        // three repacks and would have produced more had the session stayed
-        // open.
+        // write-back its own trigger.
         //
         // The watch is drained until it goes quiet, so that only what the read
         // produces is measured and not the setup before it.

@@ -2,10 +2,10 @@
 # Check that the packages in ./dist install over the ones people have, and that
 # an administrator's policy survives it.
 #
-# `slipcase-open` was a package of its own, and owned `/etc/slipcase/open.toml`
-# and an executable that `slipcase-desktop` now owns. Every step runs dpkg on a
-# root of its own under a scratch directory, so nothing here touches this
-# machine. `--force-depends` because that root holds nothing else.
+# People have a `slipcase-open` package that owns `/etc/slipcase/open.toml` and
+# an executable `slipcase-desktop` now owns. Every step runs dpkg on a root of
+# its own under a scratch directory, so nothing here touches this machine.
+# `--force-depends` because that root holds nothing else.
 #
 # Author: David M. Anderson
 # Built with AI assistance (Claude, Anthropic)

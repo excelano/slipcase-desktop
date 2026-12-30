@@ -73,7 +73,6 @@ pub enum Request {
     Ping,
 }
 
-/// What it answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Response {
     /// Done, with lines for the caller to print.

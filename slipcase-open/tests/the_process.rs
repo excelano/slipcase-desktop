@@ -127,13 +127,9 @@ impl Alone {
 /// An `xdg-open` (or `open`) that opens nothing.
 ///
 /// The crash-recovery test below gets as far as launching, and the program
-/// under test launches through the platform's launcher. Until this existed,
-/// every run of the suite handed `report.txt` to whatever opens text on the
-/// developer's desktop, and `check.sh` runs the suite five times. The stub goes
-/// first on `PATH`, which is how the launcher is resolved, so the product is
-/// unchanged and the content file goes nowhere. Measured on 2026-09-07 by
-/// having the stub write its argument down: it was handed the session's
-/// content path.
+/// under test launches through the platform's launcher, which would open
+/// `report.txt` on the developer's desktop once per run. The stub goes first on
+/// `PATH`, which is how the launcher is resolved, so the product is unchanged.
 ///
 /// Unix only. On Windows the launcher is `ShellExecuteEx`, which resolves the
 /// handler through the registry and not `PATH`, so the suite there still opens
@@ -287,8 +283,7 @@ fn recover_tells_an_open_session_from_a_leftover_whatever_it_is_called() {
 fn an_edit_left_by_a_crash_goes_back_when_the_container_is_opened() {
     // DESIGN §6.3, through the whole program rather than the engine:
     // the session below is what a crash leaves, and opening the container it
-    // belongs to used to stop and ask. It now puts the edit back and carries
-    // on, and the container on disk is the assertion.
+    // belongs to puts the edit back. The container on disk is the assertion.
     let world = Alone::new();
     let c = world.container("report.txt", b"first");
     world.a_crashed_session(&c, "report.txt", b"the edit that never landed");

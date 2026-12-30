@@ -62,19 +62,15 @@ fn mark_as_downloaded(path: &Path) -> bool {
 
 /// Editing a container that arrived from elsewhere keeps where it came from.
 ///
-/// **The defect this catches was found by reading a security document and
-/// checking its claims.** Every provenance rule in `DESIGN.md` §7 is about
-/// extraction — a content file leaving a container. Saving is the same
-/// question from the other side and nobody had asked it: `Destination::in_place`
-/// replaces a file by renaming a fresh one over it, and a fresh file carries no
-/// mark, so changing one key and pressing Save stripped whatever the platform
-/// had recorded. Every content file extracted afterwards was unmarked too,
-/// because carrying copies from the container.
+/// **The defect this catches is Save stripping the mark.**
+/// `Destination::in_place` replaces a file by renaming a fresh one over it, and
+/// a fresh file has no mark unless it is copied across. Every content file
+/// extracted afterwards would be unmarked too, because carrying copies from the
+/// container.
 ///
-/// Fixed in `slpc` 0.3.7 and held there by a test of its own. This is the same
-/// property asked of the application, through the save path the window uses,
-/// because that is what a person meets. Skipped where the filesystem will not
-/// hold a mark, announced rather than passed quietly.
+/// `slpc` has a test of its own for this. This one asks through the save path
+/// the window uses. Skipped, and says so, where the filesystem will not hold a
+/// mark.
 #[test]
 fn saving_an_edit_keeps_where_the_container_came_from() {
     let dir = tempfile::tempdir().expect("a temporary directory");
@@ -124,7 +120,7 @@ fn saving_an_edit_keeps_where_the_container_came_from() {
 /// container this process writes carries no mark of its own, so without
 /// `create` carrying the content file's onto it the round trip is complete:
 /// pack a downloaded file, open the container — which the card then calls
-/// local — extract it, and `copy_out` asks `provenance::carry` about a
+/// local — extract it, and `extract_at` asks `provenance::carry` about a
 /// container that records nothing and leaves an unmarked copy of a
 /// file it had gated. Every step of that is somebody's ordinary use of the
 /// window.

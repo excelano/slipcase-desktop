@@ -6,15 +6,11 @@
 //! DESIGN §6.3. **Recovery writes back an edit whose
 //! container has not moved, and asks about everything else.**
 //!
-//! The rule it replaces was that recovery never writes back on its own, because
-//! the tool was not watching when the process died and so cannot tell a
-//! complete save from a half-written one. That risk is real and is not gone.
-//! What changed is the comparison it was being weighed against: the alternative
-//! is not safety, it is a question, and a question that goes unanswered loses
-//! the same edit more quietly. The person pressed Save; being asked afterwards
-//! to choose between *write back*, *discard* and *reveal the folder* is this
-//! tool's own failure handed back to them in vocabulary they never asked to
-//! learn.
+//! The tool was not watching when the process died and so cannot tell a
+//! complete save from a half-written one. That risk is accepted, because a
+//! question that goes unanswered loses the same edit. The person pressed Save,
+//! and choosing between *write back*, *discard* and *reveal the folder*
+//! afterwards is this tool's own failure handed back to them.
 //!
 //! Two things keep the risk small. Most applications save by writing a sibling
 //! and renaming over the content file — the behaviour DESIGN §6.1 already
@@ -166,7 +162,6 @@ pub enum Course {
 }
 
 impl State {
-    /// What to do about it.
     #[must_use]
     pub fn course(&self) -> Course {
         match self {
@@ -187,8 +182,8 @@ impl State {
 
     /// Whether it can be removed with nothing said.
     ///
-    /// **Not `!needs_a_person()`**, which is what it used to be and what would
-    /// now sweep away an edit. See [`Course`].
+    /// **Not `!needs_a_person()`**, which would sweep away an edit that has yet
+    /// to be written back. See [`Course`].
     #[must_use]
     pub fn is_quiet(&self) -> bool {
         self.course() == Course::Sweep

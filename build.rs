@@ -1,21 +1,11 @@
 //! Embed the Windows application manifest, and do nothing else ever.
 //!
-//! This is the crate's only build script and `DESIGN.md` §2 is why it is worth
-//! reading before adding a second thing to it. That section's rule is that
-//! nothing compiles C and that a build needs a Rust toolchain and nothing else.
-//! This holds to both: it prints two linker arguments and the linker that was
-//! already linking the binary embeds
-//! `packaging/windows/slipcase.manifest`. No resource compiler, no
-//! object file, nothing compiled that was not compiled before.
-//!
-//! The distinction matters because the obvious way to do this is `rc.exe` or
-//! `windres`, and `packaging/windows/README.md` rejected exactly that when the
-//! window icon wanted a resource — which is why the icon travels through
-//! `include_bytes!`. That rejection was of the resource compiler and not of the
-//! outcome, and the linker route needs no compiler.
-//!
-//! **A second use for this file is a decision, not a precedent.** The one
-//! opened here is narrow on purpose.
+//! `DESIGN.md` §2's rule is that nothing compiles C and that a build needs a
+//! Rust toolchain and nothing else. This holds to both: it prints two linker
+//! arguments, and the linker that was already linking the binary embeds
+//! `packaging/windows/slipcase.manifest`. The obvious way, `rc.exe` or
+//! `windres`, would need a resource compiler. Read §2 before adding a second
+//! thing here.
 //!
 //! Author: David M. Anderson
 //! Built with AI assistance (Claude, Anthropic)

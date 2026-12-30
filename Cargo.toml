@@ -42,12 +42,9 @@ slipcase-open = { path = "slipcase-open" }
 # change to what the window says about somebody's file.
 slpc = { version = "0.8", features = ["fs", "provenance"] }
 # The flyleaf editor: the tree DESIGN.md §4 describes and the operations §5
-# describes, which were written here and moved out on 2026-09-07 so that
-# Tommy Flyleaf and this application share one TOML editor rather than two
-# that drift. That is what `excelano/flyleaf` exists for. From crates.io at a
-# published version, as `slpc` is and for the same reason: never a git or path
-# dependency in a committed manifest, since crates.io refuses the one and a
-# path builds on one machine.
+# describes, shared with Tommy Flyleaf through `excelano/flyleaf`. From
+# crates.io at a published version, as `slpc` is: crates.io refuses a git
+# dependency in a committed manifest, and a path builds on one machine.
 #
 # `default-features = false` leaves the application binary, its eframe and its
 # rfd behind; this crate has its own of each. It re-exports `flyleaf-core`, which is where
@@ -57,11 +54,8 @@ slpc = { version = "0.8", features = ["fs", "provenance"] }
 # is the one `eframe` re-exports, for the same reason about a `Ui`.
 flyleaf = { version = "0.2", default-features = false }
 # The language the window draws in, and the reader for the `.po` catalogues in
-# `po/`. Written in this repository and moved out on 2026-09-09, the same day
-# and for the same reason the editor moved to `flyleaf`: the flyleaf tree draws
-# inside this window and carries its own strings, and a published crate cannot
-# reach into this one's `src/`. From crates.io at a published version, as `slpc`
-# and `flyleaf` are — never a path or git dependency in a committed manifest.
+# `po/`. A crate of its own because the flyleaf tree draws inside this window
+# with strings of its own. From crates.io, as `slpc` and `flyleaf` are.
 #
 # It compiles no C and runs no build script. Its two dependencies are
 # platform-gated and are the operating system's own answer to which language a

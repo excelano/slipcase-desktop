@@ -12,8 +12,8 @@ copy, the directory is watched, and the document is handed to the desktop. Every
 save that reaches that directory is repacked into the container atomically.
 
 A session lasts as long as the tool is running, because detecting that an
-application has finished with a file is not reliable on any of the three
-platforms — roughly half of applications hand the file to an instance that is
+application has finished with a file is not reliable on either platform:
+roughly half of applications hand the file to an instance that is
 already running, so there is no process exit to watch, and an editor frequently
 does not hold the file open at all. Quitting ends every session, writing back
 anything outstanding.

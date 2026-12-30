@@ -42,7 +42,7 @@ is worth doing and is how the worst defects here were found; what you cannot set
 here goes to David rather than into a guess. The platforms are Windows and Linux; code for a
 Mac is on the `macos` branch and does not come back here without David asking. `src/lib.rs`
 and `src/main.rs` are `forbid(unsafe_code)` and do not move. Nothing in this crate compiles C, and the check is always the artifact rather
-than the manifest — `cargo tree -i cc` is non-empty and always will be
+than the manifest; `cargo tree -i cc` is non-empty and always will be
 (`~/notes/pure_rust_preference.md`). Each platform has its own artifact check because each
 had the same defect: `check-imports.ps1` walks the PE import table and `check-libraries.sh`
 reads `/proc/PID/maps` under both display backends. No table maps filenames to types: what the
@@ -57,8 +57,8 @@ Double-click a
 there are written back into the container. No flyleaf UI, no preview, no container
 browsing. The engine is `src/lib.rs` and its modules, with no dependency on how the tool
 presents itself; `src/main.rs` is the command line over it, which DESIGN §9 keeps as the
-floor beneath the notifications and the tray. Every security-relevant decision —
-validation, policy, the launch path, the write-back — lives in the engine, once, for every
+floor beneath the notifications and the tray. Every security-relevant decision
+(validation, policy, the launch path, the write-back) lives in the engine, once, for every
 platform. `DESIGN.md` is the reasoning.
 
 **The verdict comes from the tool, never from its output.** Take the status from the
@@ -85,7 +85,7 @@ proven one.
 **The catalog is declared in the engine, not in `main`.** `resident` composes every
 report and every question and hands them to a `Channel` that only carries them, so DESIGN
 §9's boundary holds for language too. What is translated is what the tool says about your
-files — a notification, a question, the button on one, a line of `sessions`, the clause
+files: a notification, a question, the button on one, a line of `sessions`, the clause
 `recover::State` renders. What is not is what it says about itself: `--help` is clap's, and
 the `policy` report prints paths in a fixed-width table built to the width of English, read
 beside the documentation and pasted into bug reports. **`Choice::key` is never translated

@@ -356,13 +356,10 @@ mod tests {
     /// are finishing a sentence. That is the desktop's behaviour rather than
     /// this code's, so it is put on a real one and looked at.
     ///
-    /// **Measured on GNOME Shell 48.7: a notification does not outlive the
-    /// process that sent it.** While the sender is alive the question is on
-    /// screen and in the message list, with its buttons; once the sender's bus
-    /// connection goes, the shell removes it. So DESIGN §9's *persists
-    /// somewhere the user can return to* holds only for as long as the instance
-    /// does, and DESIGN §8's fallback is the record on disk rather than the
-    /// notification. Amended in both places.
+    /// **On GNOME Shell (48.7) a notification does not outlive the process that
+    /// sent it**: once the sender's bus connection goes, the shell removes it.
+    /// So the question persists only for as long as the instance does, and
+    /// DESIGN §8's fallback is the record on disk.
     ///
     /// Holds for a minute so there is time to look, and leaves the question
     /// standing. Dismiss it by hand.

@@ -73,30 +73,13 @@
   </Dependencies>
 
   <Resources>
-    <!-- US English and German. It said `en-gb` until 2026-08-31 and neutral
-         `en` until 2026-09-06; the reasoning below is 2026-08-31's and stands.
-         The package carries no localised PRI resources - the German lives in
-         the application's own catalogues - so these tags are not choosing
-         between resource sets: they are the languages the Store reports the
-         application in, and the languages Partner Center opens a store listing
-         under. `en-gb` is how the first submission came to be filed as English
-         (United Kingdom), which is narrower than the listing is — there is one
-         English listing and it is meant for every English-speaking market. The
-         copy in `packaging/store-listing.toml` goes on spelling *recognise* and
-         *organisation*, which is a house style rather than a locale.
-
-         `en-us` rather than the neutral `en` is a fleet decision taken
-         2026-09-06, when duckling and segler were brought to the same value:
-         one tag across the three products, and the one the Store's own
-         supported-languages table names for the market these are sold from.
-         Neutral `en` would have served as well; what was not worth keeping was
-         three products spelling it three ways.
-
-         `de-de` joined it 2026-09-10, because the application now speaks
-         German. Expect a German listing to appear beside the English one and
-         to arrive empty: a declared language adds a listing rather than
-         renaming one, measured on duckling 2026-09-09, with
-         `~/fenster/LIMITS.md` the long-form record.
+    <!-- US English and German. The package has no localised PRI resources, since
+         the German is in the application's own catalogues, so these tags do not
+         choose between resource sets: they are the languages the Store reports
+         the application in, and the languages Partner Center opens a store
+         listing under. `en-us` rather than the neutral `en` is the value the
+         fleet's store products share. A declared language adds a listing, which
+         arrives empty, rather than renaming one.
 
          This is the only place in the repository that names a language, and
          `build-msix.ps1` spells the same pair a second time for `makepri`, as
@@ -124,9 +107,7 @@
       <Extensions>
         <!-- The same extension, content type and friendly name `install.ps1`
              writes for a side-loaded install. The icon index is 0 because
-             `slipcase.ico` holds one image set; `make-ico` builds it and
-             `windows.yml` checks the committed copy still matches its
-             generator. -->
+             `slipcase.ico` holds one image set; `make-ico` builds it. -->
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap3:FileTypeAssociation Name="slpc">
             <uap:SupportedFileTypes>

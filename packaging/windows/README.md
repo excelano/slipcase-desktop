@@ -148,7 +148,7 @@ have meant `src/opens_with.rs` could not read what the installer wrote.
 **Windows PowerShell 5.1 reads a script with no byte order mark as ANSI, and an
 em dash in a string literal is then a syntax error.** The UTF-8 bytes of `—`
 decode under Windows-1252 to `â€"`, and that last character is `U+201D`, which
-PowerShell accepts as a *string delimiter* — so the string ends in the middle of
+PowerShell accepts as a *string delimiter*, so the string ends in the middle of
 a sentence and the parser reports a missing terminator far below it.
 
 So every string a script prints is ASCII: these messages go to a console whose
@@ -259,7 +259,7 @@ cannot remove a directory there.
 Asking for the variable leaves session directories that survive their own
 removal, an empty `content/` and a record that the session list and the tray
 show as a session. The failure is permanent, not transient, and no process
-holds anything — the same executable, byte for byte, with the same package
+holds anything: the same executable, byte for byte, with the same package
 identity, removes the directory when it runs from the staging tree and never
 removes it when it runs from the install location.
 

@@ -118,18 +118,11 @@ pub fn for_this_platform() -> Settings {
 pub enum Error {
     /// The file is there and could not be read.
     Unreadable {
-        /// The file.
         path: PathBuf,
-        /// What the filesystem said.
         cause: std::io::Error,
     },
     /// The file is there and is not what it claims to be.
-    Malformed {
-        /// The file.
-        path: PathBuf,
-        /// What was wrong with it.
-        cause: String,
-    },
+    Malformed { path: PathBuf, cause: String },
 }
 
 impl fmt::Display for Error {
@@ -327,7 +320,6 @@ pub struct Layer {
     pub user_may_extend: Option<bool>,
     /// How much the tool says without being asked. See [`Notify`].
     pub notify: Option<Notify>,
-    /// See [`DoubleClick`].
     pub double_click: Option<DoubleClick>,
 }
 
@@ -427,7 +419,6 @@ pub struct Effective {
     /// push is a bypass. This one governs how loud the tool is and gates no
     /// decision, so nothing is lost by resolving it when the instance starts.
     pub notify: Notify,
-    /// See [`DoubleClick`].
     pub double_click: DoubleClick,
     /// Whether an administrator settled `double_click`, so that nothing the
     /// person writes in their own configuration would change it.

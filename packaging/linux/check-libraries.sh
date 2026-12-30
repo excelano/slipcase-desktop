@@ -215,7 +215,7 @@ while queue:
 # Depends reaches. Each needs a decision rather than an automatic entry: some
 # are genuinely optional and the list records which and why.
 #
-# mesa-vulkan-drivers is optional and that was measured, not assumed. With
+# mesa-vulkan-drivers is optional. With
 # VK_DRIVER_FILES pointing at nothing the application starts and draws through
 # GL, which is what `libvulkan1 | libgl1` in the alternative is for. Declaring a
 # hardware-specific driver package as a hard dependency would be wrong.

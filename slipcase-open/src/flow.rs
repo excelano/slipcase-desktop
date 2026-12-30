@@ -42,7 +42,6 @@ pub enum Error {
     /// decided that this content file may not be opened, and the remedy is to
     /// fix the source rather than to change the lists.
     Policy(policy::Error),
-    /// The session directory could not be made.
     Session(std::io::Error),
     /// The content file did not reach the session directory.
     Extract(extract::Error),
@@ -129,7 +128,6 @@ pub struct Lingering {
 }
 
 impl Lingering {
-    /// The session on disk.
     #[must_use]
     pub fn session(&self) -> &Session {
         &self.session
@@ -280,7 +278,6 @@ fn misrepresentation<R: std::io::Read + std::io::Seek>(
 }
 
 impl Opened {
-    /// The session on disk.
     #[must_use]
     pub fn session(&self) -> &Session {
         &self.session
@@ -318,12 +315,10 @@ impl Opened {
     /// [`pump`](Self::pump), counting a change already taken off the channel.
     ///
     /// **A change that has been received is a change that has happened.**
-    /// `wait_and_pump` blocks by taking one change off the channel, so passing
-    /// it in here is what stops that one being dropped on the floor. No save is
-    /// known to have been lost to the earlier version — every save measured
-    /// emits more than one event, and the next drain collects the rest — but it
-    /// relied on that being true of every application on every platform, which
-    /// is not a thing this code is in a position to know.
+    /// `wait_and_pump` blocks by taking one change off the channel, and passing
+    /// it in here is what keeps that one from being dropped. Most saves emit
+    /// more than one event, but not every application on every platform can be
+    /// relied on to.
     fn pump_including(&mut self, first: Option<Change>) -> Result<bool, writeback::Error> {
         let mut content_changed = first == Some(Change::Content);
         for change in self.watch.drain() {
@@ -351,12 +346,10 @@ impl Opened {
     /// comparing against the CRC-32 the container already records (DESIGN
     /// §6.3), so a redundant event costs one comparison instead of one rebuild.
     ///
-    /// **Only the two quiet states are silent.** An earlier version returned
-    /// *nothing to do* for every state that was not `Edited`, which meant a
-    /// container deleted or replaced underneath a live session stopped it
-    /// saving without saying anything — the user edits, nothing is written, and
-    /// no error appears. Those states go to the write-back to be refused and
-    /// reported, which is where the refusal belongs anyway.
+    /// **Only the two quiet states are silent.** A container deleted or
+    /// replaced underneath a live session goes to the write-back, which refuses
+    /// and reports it. Answering *nothing to do* there would stop the session
+    /// saving with no error anywhere.
     ///
     /// # Errors
     ///
@@ -398,10 +391,7 @@ impl Opened {
     ///
     /// DESIGN §6.2's question — *write it back anyway?* — is the caller's, and
     /// so is the answer: it asks, and calls
-    /// [`save_if_changed`](Self::save_if_changed) if the answer is yes. This
-    /// used to take a `bool` and repack unconditionally on it, which rebuilt
-    /// the container even when the content file matched it byte for byte, and
-    /// rebuilt it twice when the final pump had just done so.
+    /// [`save_if_changed`](Self::save_if_changed) if the answer is yes.
     ///
     /// # Errors
     ///
@@ -789,10 +779,9 @@ mod tests {
 
     #[test]
     fn a_container_deleted_under_a_live_session_is_reported_rather_than_ignored() {
-        // Found in review, and it was a regression: once `pump` compared bytes,
-        // every state that was not `Edited` returned *nothing to do*, so a
-        // container removed underneath a session stopped it saving and said
-        // nothing at all. The person keeps editing and no error ever appears.
+        // Catches `pump` answering *nothing to do* for every state that is not
+        // `Edited`: the person keeps editing, nothing is written, and no error
+        // ever appears.
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("sessions");
         let c = container(tmp.path(), "report.pdf", b"first");
@@ -847,13 +836,9 @@ mod tests {
 
     #[test]
     fn saying_yes_to_an_unchanged_content_file_rebuilds_nothing() {
-        // `close` used to take the answer as a `bool` and repack on it without
-        // asking whether anything had changed. That signature is gone, so this
-        // cannot be made to fail by reverting the fix the way the two above
-        // can; it pins the behaviour rather than the defect. What it is worth
-        // is that rewriting the only copy of a container is not a free
-        // operation, and answering *yes* to a question about a content file
-        // nobody edited should cost nothing.
+        // Rewriting the only copy of a container is not a free operation, so
+        // answering *yes* to a question about a content file nobody edited
+        // should cost nothing.
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("sessions");
         let c = container(tmp.path(), "report.pdf", b"first");
@@ -1019,8 +1004,7 @@ mod tests {
     /// that says whether the harness can catch it at all.
     ///
     /// Without this, "no wedge in N closes" is not evidence about `close`; it
-    /// is only evidence that the loop is too gentle to wedge anything — which
-    /// is exactly what the single-threaded version of both turned out to be.
+    /// is only evidence that the loop is too gentle to wedge anything.
     #[test]
     #[ignore = "diagnostic; run explicitly under an external timeout"]
     fn teardown_alone_under_repetition() {
@@ -1172,10 +1156,9 @@ mod tests {
     ///
     /// What it *does* do is `stand_down`: several sessions open together, each
     /// holding a live watch, then closed one after another on that one thread.
-    /// The exposure there was never two removals racing — it was one close's
-    /// watch still stopping when the next close's removal began, because the
-    /// stop used to be asynchronous. `Watch::drop` waiting is meant to close
-    /// exactly that window, and this is the test of whether it does.
+    /// The exposure there is one close's watch still stopping when the next
+    /// close's removal begins. `Watch::drop` waiting is meant to close that
+    /// window, and this is the test of whether it does.
     ///
     /// `SLPC_SESSIONS` is how many are open at once. Directories are leaked
     /// with `TempDir::keep`, so the only removal in the process is `close`'s.

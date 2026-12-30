@@ -107,9 +107,8 @@ pub struct Resident {
     ///
     /// **Held here rather than only spoken**, because a notification is a
     /// moment and most of these are not. A container that would not open leaves
-    /// no session behind to re-read the trouble from, so the toast saying so
-    /// was the only record there was, and a toast that was missed is a trouble
-    /// that never happened.
+    /// no session behind to re-read the trouble from, so without this a missed
+    /// toast would be the only record of it.
     troubles: Vec<Trouble>,
     /// When a save last went back into a container, for the moment of colour
     /// that says so. `None` until one has.
@@ -285,7 +284,6 @@ impl Resident {
         worst.max(waiting).max(saving)
     }
 
-    /// Answer one request.
     pub fn handle(&mut self, request: Request, outside: &Outside<'_>) -> Response {
         match request {
             Request::Ping => Response::Ok(Vec::new()),
@@ -1083,12 +1081,8 @@ pub fn run(
         // waiting on somebody. Staying resident does nothing for the crash
         // case, where this process is dead by definition.
         //
-        // **Where there is a standing list the rule does not apply**, and that
-        // is a change rather than an exception — see
-        // [`Standing::holding`]. The rule was written for a
-        // process with no face: nothing for it to be, so no reason for it to
-        // be. An icon gives warnings somewhere to live, and a warning raised by
-        // a process on its way out has nowhere to go.
+        // **Where there is a standing list the rule does not apply.** An icon
+        // gives a warning somewhere to live; see [`Standing::holding`].
         if resident.is_idle() && !standing.holding() {
             break;
         }

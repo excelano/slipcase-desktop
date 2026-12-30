@@ -343,7 +343,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(120));
             flag.store(true, Ordering::SeqCst);
         });
-        // The condition before the fix: the caller had returned by here.
+        // A caller that does not settle has returned by here.
         dialogs.settle();
         assert!(
             closed.load(Ordering::SeqCst),

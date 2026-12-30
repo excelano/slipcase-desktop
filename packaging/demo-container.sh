@@ -2,11 +2,6 @@
 # Build the container the screenshots are taken of, the same way on every
 # platform.
 #
-# `submission-notes.md` described this container in prose — a real one-page PDF, a
-# flyleaf document rich enough to exercise every renderer — and said rebuilding
-# it was a few lines. It was not in the repository, so the Windows screenshots
-# could not be reproduced anywhere and the website would have invented its own.
-#
 #   ./packaging/demo-container.sh                    # writes ./dist/demo.pdf.slpc
 #   ./packaging/demo-container.sh --out DIR
 #
@@ -16,17 +11,14 @@
 #   & "$env:ProgramFiles\Git\bin\bash.exe" packaging/demo-container.sh
 #
 # It needs Info-ZIP's `zip`, which is on every Linux desktop and is
-# *not* part of Git for Windows: that ships `unzip` and no `zip` at all, which
-# is how a hosted runner reached this script and stopped at `no zip on PATH`.
-# On Windows it comes from `choco install zip`. `7z` is on the runner and is not
-# a substitute - its archives differ from Info-ZIP's in the bytes, and the same
-# bytes everywhere is the property below.
+# *not* part of Git for Windows. On Windows it comes from `choco install zip`.
+# `7z` is not a substitute: its archives differ from Info-ZIP's in the bytes,
+# and the same bytes everywhere is the property below.
 #
 # Nothing here is generated randomly and the archive's timestamps
-# are pinned, so two platforms building it get the same bytes — checked by
-# building under two timezones and comparing, not asserted. That matters now
-# that the file is downloadable from excelano.com and a store submission tells a
-# certification reviewer it is the container the screenshots show.
+# are pinned, so two platforms building it get the same bytes. The file is
+# downloadable from excelano.com, and a store submission tells a certification
+# reviewer it is the container the screenshots show.
 #
 # **The subject is invented.** No real person, organisation, matter or date
 # appears in it, because it goes in two store listings and on a website.
@@ -88,12 +80,8 @@ trap 'rm -rf "$stage"' EXIT INT TERM
 # objects, then a cross-reference table built from where those objects actually
 # landed.
 #
-# **Both of those were wrong in the first version and one viewer did not care**,
-# which is the reason for the passes. The stream declared `Length 92` over 87
-# bytes and there was no cross-reference table at all; poppler rendered it
-# anyway, because every mainstream viewer repairs a broken xref rather than
-# refusing. A content file that only opens in viewers that repair is not what
-# belongs in two store listings, so this computes both instead of asserting them.
+# Mainstream viewers repair a wrong length or a missing table rather than
+# refusing, so a mistake in either would not show.
 stream="${stage}/content"
 # No character above ASCII in either title: a PDF literal string in the
 # Helvetica base font is WinAnsi, and an umlaut there is a second question this
@@ -130,9 +118,9 @@ xref_at=$(wc -c < "$pdf" | tr -d ' ')
 
 # The flyleaf is the thing being photographed: the tree is what this
 # application is for, and the walkthrough fixtures have three keys between them.
-# Every renderer `src/tree.rs` carries appears here at least once — string,
-# integer, float, boolean, array, array of tables, nested table, and the two
-# datetime shapes that render differently.
+# Every renderer the tree has appears here at least once: string, integer,
+# float, boolean, array, array of tables, nested table, and the two datetime
+# shapes that render differently.
 if [ "$lang" = en ] || [ "${lang#en}" != "$lang" ]; then
 cat > "${stage}/slipcase.flyleaf.toml" <<'TOML'
 slipcase_version = "1.1"
@@ -233,15 +221,9 @@ out="${outdir}/${content}.slpc"
 rm -f "$out"
 
 # **The archive's two timestamps are pinned, so this is the same file
-# everywhere.** Without this the container records the moment it was built, and
-# the Windows screenshots, the website download and a
-# certification tester's copy would be three files with three hashes — which the
-# header above claimed was fine and it is not, now that the store submission
-# points a reviewer at a URL and says it is what the pictures show.
-#
-# Measured rather than assumed, because the first check said reproducible and
-# was wrong: two builds a few seconds apart matched, DOS timestamps having
-# two-second granularity, and the same test with a minute between them did not.
+# everywhere.** Without this the container records the moment it was built. DOS
+# timestamps have two-second granularity, so checking it takes two builds at
+# least a few seconds apart.
 #
 # Both halves are needed. `touch` fixes the instant, and `TZ=UTC` fixes what
 # ZIP writes for it: the DOS timestamp field is local time with no zone, so the

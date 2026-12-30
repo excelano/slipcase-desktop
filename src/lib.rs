@@ -54,10 +54,6 @@ pub use flyleaf::flyleaf_core::{
 /// `content.file`, because deleting or renaming the table takes the required
 /// key inside it with it, which the value being read-only would not have
 /// stopped.
-///
-/// This was the tree's own knowledge until 2026-09-07. It is the one thing in
-/// the tree that was about Slipcase rather than about TOML, so it moved here
-/// before the tree moved out to `excelano/flyleaf`, where it now is.
 pub struct RequiredKeys;
 
 impl flyleaf::Policy for RequiredKeys {
@@ -69,16 +65,11 @@ impl flyleaf::Policy for RequiredKeys {
     }
 
     /// One of the two protected strings, `content.file`, is a member name, and
-    /// SPEC §3 requires a name be shown escaped. The card does that through
-    /// `slpc::display_name` and the tree did not: a content file called
-    /// `report<U+202E>fdp.exe` read `report\u{202E}fdp.exe` on the card and
-    /// `reportfdp.exe` two rows below it, because egui gives a bidirectional
-    /// formatting character zero advance width. The tree was showing the spoof
-    /// the escaping exists to prevent, under a card that was not.
-    ///
-    /// Found by hand on Windows on 2026-08-29 against
-    /// `accept/content-file-name-bidi-override`, while running the card's item 3 —
-    /// which asks about the card and not the row two below it.
+    /// SPEC §3 requires a name be shown escaped, as the card does through
+    /// `slpc::display_name`. egui gives a bidirectional formatting character
+    /// zero advance width, so a content file called `report<U+202E>fdp.exe`
+    /// would otherwise read `reportfdp.exe` in the tree, under a card showing
+    /// the escape.
     fn display_protected<'a>(&self, value: &'a str) -> std::borrow::Cow<'a, str> {
         slpc::display_name(value)
     }
@@ -163,21 +154,12 @@ pub fn extract_at(source: &Path, out: &Path, watch: &Watch) -> slpc::Result<Extr
     // nothing behind at all.
     let mut content = container.content()?;
 
-    // Through the library rather than `File::create`, and what that replaces is
-    // a defect rather than a style. `File::create` follows a symbolic link at
-    // the destination and truncates whatever is on the other end, so extracting
-    // into a directory where somebody had planted one wrote the content file
-    // somewhere this code never chose — and the cleanup then removed the *link*
-    // and left the damage, having deleted the only evidence of where the bytes
-    // went. Measured 2026-08-27: a container whose content file fails its
-    // checksum reported failure, left an empty destination, and put 200,000
-    // bytes into a file two directories away.
-    //
-    // `Destination` writes to a temporary file beside the destination and
-    // renames it into place, so nothing exists at `out` until the content file
-    // is whole. A rename replaces a symbolic link rather than following it, and
-    // a failure or a cancellation now leaves whatever was there untouched
-    // instead of truncating it and then deleting it.
+    // `File::create` would follow a symbolic link at the destination and
+    // truncate whatever is on the other end. `Destination` writes to a
+    // temporary file beside the destination and renames it into place, so
+    // nothing exists at `out` until the content file is whole, a link is
+    // replaced rather than followed, and a failure or a cancellation leaves
+    // whatever was there untouched.
     let mut landing = slpc::Destination::new(out, true)?;
 
     if !copy(&mut content, landing.writer(), watch)? {
@@ -197,13 +179,11 @@ pub fn extract_at(source: &Path, out: &Path, watch: &Watch) -> slpc::Result<Extr
     // handed to the system under. DESIGN.md §7.
     //
     // **This is the one path that does not leave the destination as it found
-    // it**, and the comment above claimed otherwise until it was read back.
-    // The commit has already replaced whatever was at `out`, so removing takes
-    // the replacement away and leaves nothing where a file used to be. That is
-    // §7's decision rather than an oversight — an ungated content file under a
-    // name somebody is about to open is the worse thing to leave — but it is a
-    // real cost and it belongs written down beside the code that pays it. Not
-    // reachable on Linux, where `carry`'s arm cannot fail.
+    // it.** The commit has already replaced whatever was at `out`, so removing
+    // takes the replacement away and leaves nothing where a file was. §7
+    // decides it: an ungated content file under a name somebody is about to
+    // open is the worse thing to leave. Not reachable on Linux, where `carry`'s
+    // arm cannot fail.
     if let Err(why) = slpc::provenance::carry(source, out) {
         let _ = std::fs::remove_file(out);
         return Err(why);
@@ -331,13 +311,11 @@ pub fn create(content: &Path, into: &Path, watch: &Watch) -> slpc::Result<Create
     }
     destination.commit()?;
 
-    // **Packing launders a download without this, and that is a defect rather
-    // than a nicety.** A content file the platform marked as having arrived
-    // from elsewhere goes into a container this process wrote, which carries
-    // no mark; `copy_out` then extracts it, asks `provenance::carry` about a
-    // container that records nothing, and hands the platform an unmarked copy
-    // of a file it had gated. The mark is carried here so that the round trip
-    // through a container is not a way to remove one.
+    // **Packing launders a download without this.** A content file the platform
+    // marked as having arrived from elsewhere goes into a container this
+    // process wrote, which has no mark; `extract_at` then asks
+    // `provenance::carry` about a container that records nothing, and hands the
+    // platform an unmarked copy of a file it had gated.
     //
     // Not fatal: `carry` refuses when the copy would be ungated where the
     // original was gated, and that rule is written for a content file about to
@@ -416,8 +394,8 @@ pub struct Opened {
 /// this is a quarter of that, chosen against what *rendering* costs, which is
 /// the larger number here and which the library has no way to know about.
 ///
-/// Measured 2026-08-27, against the densest conformant flyleaf anybody can
-/// write — shortest legal keys, shortest legal values — with the window up:
+/// Measured against the densest conformant flyleaf anybody can write (shortest
+/// legal keys, shortest legal values) with the window up:
 ///
 /// | flyleaf | keys | resident |
 /// | --- | --- | --- |
@@ -594,9 +572,7 @@ impl Content {
     pub fn size_line(&self) -> String {
         let n = self.size;
         if n < 1024 {
-            // The only plural in the application, and the reason `tn` exists.
-            // German shares English's two forms and its rule, so the catalogue
-            // chooses between them the same way this line used to.
+            // The only plural in the application.
             return fill(tn("{n} byte", "{n} bytes", n), &[("n", &n.to_string())]);
         }
         // The exact count stays: a card that only said "1.2 MiB" would have
@@ -932,11 +908,8 @@ mod content_tests {
     /// undetermined, and shows no tree.
     ///
     /// The defect this catches is a window that opens whatever it is given and
-    /// finds out afterwards. Measured 2026-08-27 before the bound: a 256 KiB
-    /// flyleaf cost 347 MB resident and a 1 MiB one cost 891 MB, against a
-    /// 135 MB baseline, because DESIGN.md §4's tree renders every entry rather
-    /// than the visible ones and `egui` retains about 8.7 KB for each row it has
-    /// been shown. All of it inside a container this corpus calls conformant.
+    /// finds out afterwards, inside a container the corpus calls conformant.
+    /// [`LIMITS`] has what that costs.
     ///
     /// Undetermined rather than reject, which is the half an over-eager fix gets
     /// wrong: the bound is this application's and SPEC §6 is explicit that a
@@ -973,17 +946,14 @@ mod content_tests {
 
     /// Extraction does not write through a symbolic link at the destination.
     ///
-    /// **The defect this catches destroyed a file and hid where it went.**
-    /// `copy` used `File::create`, which follows a link and truncates whatever
-    /// is on the other end, and `copy_out` then removed the *link* on failure —
-    /// so a container extracted into a directory where somebody had planted one
-    /// wrote its content file two directories away, reported failure, left an
-    /// empty destination, and deleted the only evidence. Measured 2026-08-27
-    /// with a content file whose stored checksum is a lie, which `validate`
-    /// calls conformant because nothing reads a content file to reach a
-    /// verdict.
+    /// **The defect this catches destroys a file and hides where it went.**
+    /// `File::create` follows a link and truncates whatever is on the other
+    /// end, and cleaning up after a failure then removes the link, which was
+    /// the only evidence. The content file's stored checksum is a lie, which
+    /// `validate` calls conformant because nothing reads a content file to
+    /// reach a verdict.
     ///
-    /// Break `copy_out` back to `File::create` and this fails at the first
+    /// Break `extract_at` back to `File::create` and this fails at the first
     /// assertion.
     #[test]
     #[cfg(unix)]
@@ -1024,11 +994,9 @@ mod content_tests {
 
     /// Stopping leaves the file somebody chose exactly as it was.
     ///
-    /// The window says *Stopped. Nothing was left behind*, and until
-    /// 2026-08-27 that was false: the destination was truncated before a byte
-    /// was read and then removed, so cancelling a copy over a file somebody had
-    /// chosen to replace deleted it. Catches a return to opening the
-    /// destination before the content file is whole.
+    /// The window says *Stopped. Nothing was left behind*. Catches opening the
+    /// destination before the content file is whole, which makes cancelling a
+    /// copy over an existing file delete it.
     #[test]
     fn cancelling_leaves_the_chosen_file_alone() {
         let dir = tempfile::tempdir().expect("a temporary directory");
@@ -1089,14 +1057,11 @@ mod content_tests {
 
     /// A container recording no mode at all says nothing.
     ///
-    /// This is the case the card must be silent for. What it does *not* catch
-    /// is the defect its first draft claimed: the ZIP crate's `unix_mode`
-    /// invents `0o664` for an archive made on DOS, and `0o664 & 0o111` is zero,
-    /// so `executable` stays false and this passes whether the mode was
-    /// invented or absent. `a_container_recording_no_mode_says_nothing` in
-    /// `slpc`'s own tests is what holds that — it asserts `content_mode()` is
-    /// `None` and fails against the invention. This holds the smaller thing it
-    /// can: that a container recording nothing produces no line.
+    /// The card must be silent here. This does not catch the ZIP crate
+    /// inventing a mode for an archive made on DOS, because the invented
+    /// `0o664` is not executable either;
+    /// `a_container_recording_no_mode_says_nothing` in `slpc`'s own tests holds
+    /// that.
     #[test]
     fn a_container_recording_no_mode_says_nothing() {
         let dir = tempfile::tempdir().expect("a temporary directory");

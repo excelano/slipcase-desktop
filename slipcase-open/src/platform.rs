@@ -29,7 +29,6 @@ pub trait Launcher {
     fn launch(&self, content_path: &Path) -> io::Result<()>;
 }
 
-/// This machine.
 pub struct Host;
 
 /// `xdg-open`, which every desktop on this platform provides or is expected to.
@@ -73,14 +72,11 @@ mod shell {
     //! Handing a content file to the shell, with Mark of the Web still
     //! consulted.
     //!
-    //! ## `IAttachmentExecute` is not what reads the mark, and this was measured
+    //! ## `IAttachmentExecute` is not what reads the mark
     //!
-    //! DESIGN §12 names `IAttachmentExecute` for both the launch and the trust
-    //! zone, and the stub this replaced repeated it. It is the wrong instrument
-    //! for both halves of what this tool does, which a probe settled on
-    //! 2026-09-01 by asking `CheckPolicy` about ten files — marked and unmarked,
-    //! across five extensions — and reading the raw `HRESULT` rather than the
-    //! `Result<()>` the bindings collapse it into:
+    //! It decides from the source it is told about. `CheckPolicy`, asked about
+    //! marked and unmarked files across five extensions, answers with these raw
+    //! `HRESULT`s:
     //!
     //! | | no source | internet source | `file://` source |
     //! |---|---|---|---|
@@ -88,13 +84,10 @@ mod shell {
     //! | `.pdf`, marked or not | `S_FALSE` | `S_FALSE` | `S_OK` |
     //! | `.exe`, marked or not | `0x800C000E` | `S_FALSE` | `S_OK` |
     //!
-    //! The marked and unmarked rows are identical in every column. The answer
-    //! moves with `SetSource` and with the extension, and never with the
-    //! `Zone.Identifier` stream on the file. That is the interface working as
-    //! intended rather than failing: it is for a client that has *received* an
-    //! attachment and is deciding whether to save and run it, so the zone comes
-    //! from the source it is told about. This tool arrives after that: the
-    //! content file is on disk and already carries its mark, put there by
+    //! The marked and unmarked rows are identical in every column. The
+    //! interface is for a client that has *received* an attachment and is
+    //! deciding whether to save and run it. This tool arrives after that: the
+    //! content file is on disk and already has its mark, put there by
     //! `slpc::provenance` as `extract` placed it.
     //!
     //! ## What does read it, and the requirement that is therefore a negative
@@ -116,8 +109,6 @@ mod shell {
     //! dialog, and the suite never reaches this function: the recording launcher
     //! in `platform::testing` is what every test launches through, on every
     //! platform.
-    //! `packaging/README.md` is where a run of it belongs once there is one.
-    //!
     //! ## Why a thread
     //!
     //! The dialogs this call may raise are modal and unbounded: the zone warning
@@ -153,20 +144,14 @@ mod shell {
     /// Give up this process's claim on the foreground, so that whoever acts
     /// next may take it.
     ///
-    /// **Which process is holding the right is not the one doing the launching,
-    /// and that is the whole of why this exists.** DESIGN §8 makes every
-    /// invocation a client of a resident instance, so a double-click starts a
-    /// process that hands its request over and exits. The shell activated
-    /// *that* process, so it is the one Windows will let change the foreground
-    /// — and the instance, which is what actually calls `ShellExecuteEx`, has
-    /// been sitting in the background since the first container was opened and
-    /// may not.
-    ///
-    /// Measured on 2026-09-02, and it is exactly this shape: the first
-    /// double-click put the content file in front, because that invocation
-    /// *was* the instance; every one after it opened the content file behind
-    /// the window the person was looking at, because the instance by then was
-    /// somebody else's old process.
+    /// **The process holding the right is not the one doing the launching.**
+    /// DESIGN §8 makes every invocation a client of a resident instance, so a
+    /// double-click starts a process that hands its request over and exits. The
+    /// shell activated *that* process, so it is the one Windows will let change
+    /// the foreground. The instance, which calls `ShellExecuteEx`, has been in
+    /// the background since the first container was opened and may not, and
+    /// without this every content file after the first opens behind the window
+    /// the person is looking at.
     ///
     /// `ASFW_ANY` rather than naming the instance: the client would have to ask
     /// the pipe who is serving it, and the answer would still be wrong half the
@@ -201,18 +186,14 @@ mod shell {
             .map(drop)
     }
 
-    /// The call itself, on a thread of its own.
     #[allow(unsafe_code)]
     fn execute(path: &[u16]) -> io::Result<()> {
         let _apartment = Apartment::enter();
 
-        // Hand our right to the foreground to whatever is about to be
-        // started. Windows refuses a foreground change from a process that does
-        // not have it, and the refusal is silent: the document opens *behind*
-        // whatever the person was looking at. Measured on 2026-09-02 — a
-        // container double-clicked in Explorer opened its content file behind
-        // the Explorer window — and this is the documented way to pass the right
-        // on, since this process was itself activated by that double-click.
+        // Hand our right to the foreground to whatever is about to be started.
+        // Windows refuses a foreground change from a process that does not have
+        // it, and the refusal is silent: the document opens *behind* whatever
+        // the person was looking at.
         //
         // `ASFW_ANY` rather than a process id, because there is none to name:
         // DESIGN §6 says half of real applications hand the file to an instance
@@ -220,8 +201,8 @@ mod shell {
         // foreground is frequently not the one this call starts.
         //
         // SAFETY: a permission handed to the shell for the length of this
-        // call, taking no pointer and returning a bool this code ignores by
-        // design — a refusal leaves the window where it would have been.
+        // call, taking no pointer. The bool it returns is ignored, because a
+        // refusal leaves the window where it would have been.
         let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
 
         let mut how = SHELLEXECUTEINFOW {

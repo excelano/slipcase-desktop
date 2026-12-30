@@ -53,9 +53,8 @@ $iconName = 'slipcase.ico'
 # here: the media type is `application/vnd.excelano.slipcase+zip`, and the
 # provider reads the forward slash as a path separator and silently creates
 # `application` with a child `vnd.excelano.slipcase+zip` instead of the single
-# key that was asked for. Measured, not guessed. The .NET API takes the whole
-# string as one name, which is what the MIME database wants. An empty $Name is
-# the key's default value.
+# key that was asked for. The .NET API takes the whole string as one name, which
+# is what the MIME database wants. An empty $Name is the key's default value.
 function Set-RegistryValue {
     param([string] $Path, [string] $Name, $Value, [string] $Kind = 'String')
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Path)
@@ -66,8 +65,8 @@ function Set-RegistryValue {
     }
 }
 
-# For a key this script used to write and no longer does. Deliberately the same
-# name and the same body as `uninstall.ps1`'s, so that a change to what deleting
+# For a key an older install left behind. The same name and the same body as
+# `uninstall.ps1`'s, so that a change to what deleting
 # a key means here is one thing to find rather than two. The `$false` is
 # `throwOnMissingSubKey`, which makes an absent key a no-op, so nothing has to
 # test for one first; what is not free is the read-back, because a delete that
@@ -149,9 +148,8 @@ if ($foundPrograms) {
     # the ordinary course of things, and Windows will not let a running
     # executable be overwritten. Left to itself the script stops with a .NET
     # IOException and a stack trace naming Copy-Item, which is true and tells
-    # nobody what to do. Walked on 2026-08-26; the run stopped before the
-    # registry stage, so nothing was left half-registered, and that part is
-    # worth keeping exactly as it is.
+    # nobody what to do. It stops before the registry stage, so nothing is left
+    # half-registered.
     try {
         foreach ($name in $exeName, $openName) {
             Copy-Item -LiteralPath (Join-Path $foundPrograms $name) -Destination (Join-Path $Prefix $name) -Force
@@ -284,9 +282,7 @@ Write-Output ""
 Write-Output "check it with:"
 # Not `assoc` and `ftype`. Both report this extension as having no association
 # at all after a successful install: they read and write the machine-wide half
-# of the class root only, and everything above is per-user. Measured, after
-# they were put here first and printed exactly the message a failed install
-# would have.
+# of the class root only, and everything above is per-user.
 Write-Output "  reg query `"HKCU\Software\Classes\$extension`" /s"
 Write-Output "  cargo run --example opens-with -- some$extension      # Slipcase"
 Write-Output "and by double-clicking a $extension, which should open it rather than an empty window."

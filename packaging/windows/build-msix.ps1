@@ -54,12 +54,7 @@ $ErrorActionPreference = 'Stop'
 # What the Windows App Certification Kit says about this application every time,
 # so that `-Certify` can be quiet about those and loud about anything else.
 #
-# **This is a record of what is known, not a claim that it is acceptable.**
-# Whether to submit with `Blocked executables` failing is a decision, it is
-# David's. Recording a finding here does not take it. It is taken: submit with
-# it failing.
-#
-# Traced rather than tolerated; `git log` has the working for both.
+# The package is submitted with `Blocked executables` failing.
 #
 #   Blocked executables     The `cmd.exe` strings are the Rust standard
 #                           library's batch-file spawn, which no arm of this
@@ -70,12 +65,6 @@ $ErrorActionPreference = 'Stop'
 #                           and the report says this package is Centennial, which
 #                           is why an overall of WARNING sits over a test reading
 #                           FAIL.
-#
-# `DPIAwarenessValidation` was the second entry and is gone: the kit read the PE
-# application manifest, found nothing declared, and said so. `build.rs` embeds
-# one now and the kit stopped reporting it, which is what took the overall
-# verdict from WARNING to PASS. Removed on the run that reported it gone, which
-# is what the line below asks for.
 #
 # Shrink this list when a finding goes away; the run says so when one does.
 $KNOWN_FINDINGS = @{
@@ -106,11 +95,9 @@ function Test-CertificationReport([string] $report) {
     }
     # Read out of `<TEST><RESULT>` and not out of an `OVERALL_RESULT` attribute.
     # Only the report element carries that attribute; every individual test
-    # states its verdict in a child element, so the first version of this printed
-    # nothing at all while a test was failing, and said only "WARNING". Worse
-    # than useless: the kit's own overall verdict does not escalate a failing
-    # test, so `Blocked executables` can read FAIL under an overall of WARNING.
-    # Whatever this refuses on, it now says what.
+    # states its verdict in a child element. The kit's overall verdict does not
+    # escalate a failing test, so `Blocked executables` can read FAIL under an
+    # overall of WARNING.
     $unexpected = @()
     $seen = @{}
     foreach ($test in $xml.SelectNodes('//TEST')) {
@@ -177,9 +164,8 @@ if ($ReadReport) {
 # publisher display name, and the calculated forms. `Publisher` is the X.500
 # string Partner Center assigns per account, the same for every Excelano
 # product, and it comes from the environment so that a public repository does
-# not carry an account identifier: `windows.yml` passes the organisation
-# secret STORE_PUBLISHER, and a Windows machine sets STORE_PUBLISHER in its
-# own environment before running this.
+# not carry an account identifier. The release build passes it as
+# STORE_PUBLISHER; set it in the environment before running this by hand.
 $identityFile = Join-Path $here 'identity.psd1'
 if (-not (Test-Path $identityFile)) {
     Refuse "no identity at $identityFile - it is committed beside this script and should not be missing"
@@ -209,8 +195,7 @@ if ($publisher -notmatch '^CN=') {
 # Not `bash` off PATH. On a machine with WSL that name resolves to
 # C:\Windows\System32\bash.exe, which runs inside a Linux distribution where
 # this checkout is at a different path, so version.sh would read a Cargo.toml
-# that is not this one — or nothing at all. Measured on this machine, where
-# PATH resolves `bash` to exactly that and `sh` to nothing.
+# that is not this one, or nothing at all.
 $git = Get-Command git -ErrorAction SilentlyContinue
 if (-not $git) { Refuse 'git is not on PATH, and version.sh needs the shell Git for Windows ships' }
 $gitRoot = Split-Path -Parent (Split-Path -Parent $git.Source)
@@ -266,8 +251,7 @@ $binaries = foreach ($name in 'slipcase-desktop.exe', 'slipcase-open.exe') {
 # The subsystem, because each `main.rs` has `windows_subsystem = "windows"`
 # only when `debug_assertions` is off — so a debug binary packaged by mistake is
 # a console subsystem one, and a console window behind the application is a
-# defect this project has already found by hand once. It is the cheapest check
-# in this file and it guards the one thing here that cost an eye to notice.
+# defect.
 foreach ($binary in $binaries) {
     $pe = [System.IO.File]::ReadAllBytes($binary)
     $peOffset = [BitConverter]::ToInt32($pe, 0x3C)
@@ -384,12 +368,9 @@ if ($left) {
 # beside them is inert, because a qualifier is resolved through the resource
 # index and nowhere else.
 #
-# The visible cost of not having one was the taskbar. `BackgroundColor` is
-# `transparent`, so Windows plates the icon in the user's accent colour, and on
-# 2026-08-28 that drew this application on a purple square while the side-loaded
-# install drew the same icon unplated from `slipcase.ico`. The
-# `altform-unplated` asset is what stops it, and it was in the package and doing
-# nothing until this step existed.
+# The visible cost of not having one is on the taskbar: `BackgroundColor` is
+# `transparent`, so Windows plates the icon in the user's accent colour, and the
+# `altform-unplated` asset that stops it is one of the inert ones.
 #
 # The configuration is written outside the staging tree on purpose. `makepri`
 # indexes the directory it is given, so a configuration file left inside it
@@ -403,9 +384,7 @@ $priConfig = Join-Path $OutDir 'priconfig.xml'
 # qualifier `en-US;de-DE`. If the two sides disagree the index has no default
 # language and the shell falls back to the literal paths, which is the failure
 # this whole step exists to remove -- and it fails silently, so it is spelled
-# once here from the manifest's values. Both said `en-GB` until 2026-08-31,
-# `en` until 2026-09-06 and `en-US` alone until 2026-09-10; the manifest says
-# why they moved, three times.
+# once here from the manifest's values.
 & $makepri createconfig /cf $priConfig /dq en-US_de-DE /o | Out-Null
 if ($LASTEXITCODE -ne 0) { Refuse "makepri createconfig failed ($LASTEXITCODE)" }
 
@@ -453,7 +432,7 @@ Write-Host "  from      $($binaries -join ', ')"
 # overwrites a signed package of the same version with an unsigned one and says
 # nothing about it. Deployment then fails 0x800B0100, "no signature was present",
 # which reads like a signing problem rather than like the last build having been
-# a different build. Measured by doing it.
+# a different build.
 if (-not $SelfSign) {
     Write-Host '  unsigned  - pass -SelfSign to install it here'
 }
@@ -466,10 +445,7 @@ if ($SelfSign) {
 
     # signtool refuses a package whose manifest Publisher and whose certificate
     # subject differ, so the subject is built from the identity rather than
-    # typed a second time. The certificate left in LocalMachine\TrustedPeople by
-    # the 2026-08-26 measurement carries a different subject and cannot sign
-    # this one: that package predates the reservation and had an invented
-    # identity.
+    # typed a second time.
     $cert = Get-ChildItem Cert:\CurrentUser\My |
         Where-Object { $_.Subject -eq $publisher -and $_.HasPrivateKey } |
         Sort-Object NotAfter -Descending |
@@ -489,9 +465,8 @@ if ($SelfSign) {
 
     # Deployment reads LocalMachine\TrustedPeople and not the per-user store:
     # importing into CurrentUser\TrustedPeople leaves Add-AppxPackage failing
-    # 0x800B0109 just the same. Measured on 2026-08-26 and recorded in
-    # by hand. That import is the one administrator action in this whole
-    # path, so it is printed rather than attempted.
+    # 0x800B0109 just the same. That import is the one administrator action in
+    # this path, so it is printed rather than attempted.
     $trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople -ErrorAction SilentlyContinue |
         Where-Object { $_.Thumbprint -eq $cert.Thumbprint }
     Write-Host ''
@@ -502,7 +477,7 @@ if ($SelfSign) {
         # match one already installed but whose contents differ, which is every
         # rebuild during a day's work. The version is not bumped for that - it
         # is one number with three spellings and a release decision - so the old
-        # one comes off first. Measured by hitting it.
+        # one comes off first.
         Write-Host '  # rebuilding the same version? remove the installed one first:'
         Write-Host "  Get-AppxPackage $($identity.Name) | Remove-AppxPackage"
     } else {
@@ -534,19 +509,10 @@ if ($Certify) {
     $report = Join-Path $OutDir "wack-$version.xml"
 
     # The report is removed first, and then the one that appears is checked for
-    # being newer than this run. Both, because the first version of this did
-    # neither and reported a previous run's verdict as though it were this one's.
-    #
-    # `appcert` refuses to overwrite a report: given a path that exists it prints
-    # "Please specify a unique report file name" and stops before running a
-    # single test. The file was still there, `Test-Path` was satisfied, and the
-    # findings printed were the previous package's - on a run whose whole
-    # purpose was to test a different package under the same version number.
-    #
-    # This is the failure the comment below already claimed to guard against,
-    # which is worth reading twice: a kit that ran and failed and a kit that
-    # never ran must not come out the same, and *stale* is a third state neither
-    # of those words covers.
+    # being newer than this run. `appcert` refuses to overwrite a report: given
+    # a path that exists it prints "Please specify a unique report file name"
+    # and stops before running a single test, and the file still there would be
+    # read as this run's verdict.
     if (Test-Path $report) { Remove-Item $report -Force }
     $startedAt = Get-Date
     & $appcert reset | Out-Null

@@ -38,11 +38,10 @@ const APP_ID: &str = "slipcase-desktop";
 ///
 /// `APP_ID` above is how Linux answers this question and it does nothing here:
 /// `with_app_id` is Wayland's `xdg_toplevel.set_app_id` and neither egui,
-/// eframe, nor winit turns it into anything on Windows. Measured by reading
-/// all three. Windows takes a window's icon from a resource compiled into the
-/// executable, and compiling one needs `rc.exe` or `windres`, which DESIGN.md
-/// §2 keeps out of the build. So the icon is carried as bytes and handed to
-/// the window at run time, which needs no build step at all.
+/// eframe, nor winit turns it into anything on Windows. Windows takes a
+/// window's icon from a resource compiled into the executable, and compiling
+/// one needs `rc.exe` or `windres`, which DESIGN.md §2 keeps out of the build.
+/// So the icon is embedded as bytes and handed to the window at run time.
 #[cfg(target_os = "windows")]
 const WINDOW_ICON: &[u8] = include_bytes!("../packaging/windows/slipcase.ico");
 
@@ -52,13 +51,10 @@ const WINDOW_ICON: &[u8] = include_bytes!("../packaging/windows/slipcase.ico");
 /// in the task bar, doubling both at 200%. 64 is a whole multiple of those
 /// four, so each is an integer downsample of the same drawing.
 ///
-/// **It is not a whole multiple of what the intermediate scalings ask for**,
-/// which this comment claimed until somebody looked: 125% wants 20 and 40,
-/// 150% wants 24 and 48, and none of those divides 64. Those sizes are
-/// resampled rather than downsampled evenly. Looked at on 2026-08-26 at 125%
-/// and 200% — the title bar and the task bar read cleanly at both, so the
-/// resampling costs nothing a person would notice, and 64 stays the choice
-/// because it is the largest entry no scaling has to enlarge.
+/// **It is not a whole multiple of what the intermediate scalings ask for**:
+/// 125% wants 20 and 40, 150% wants 24 and 48, and those are resampled
+/// unevenly. The title bar and the task bar still read cleanly at 125%, and 64
+/// is the largest entry no scaling has to enlarge.
 #[cfg(target_os = "windows")]
 fn window_icon() -> Option<egui::IconData> {
     let directory = ico::IconDir::read(std::io::Cursor::new(WINDOW_ICON)).ok()?;
@@ -250,8 +246,8 @@ fn main() -> eframe::Result {
     }
 
     // One positional path, which is what a file manager hands an application it
-    // was asked to open a document with. A dialog and a drop arrive in slice 5,
-    // and nothing here is a command-line interface: `slipcase` is that.
+    // was asked to open a document with. Nothing here is a command-line
+    // interface: `slipcase` is that.
     let opened = std::env::args_os().nth(1).map(Opened::open);
 
     let viewport = egui::ViewportBuilder::default()
@@ -346,7 +342,7 @@ impl Choice {
 
 /// A dialog open on another thread.
 struct Picking {
-    /// Which question it is asking, since one channel serves all three.
+    /// Which question it is asking, since one channel serves them all.
     what: For,
     /// The one message the thread sends when the dialog closes.
     answer: mpsc::Receiver<Option<PathBuf>>,
@@ -532,30 +528,20 @@ impl<T> Job<T> {
 /// The colour a warning is said in, dark enough to read on a light background.
 ///
 /// **egui's own `warn_fg_color` and `error_fg_color` are chosen against a dark
-/// background and are not darkened for a light one.** Measured on 2026-08-26,
-/// against the card the lines are drawn on: the provenance line came to 2.79:1
-/// in light mode and the failure line to 3.76:1, where WCAG asks 4.5:1 for body
-/// text and ordinary text on the same card measures 7.59:1. So the one line
-/// the card colours on purpose — because a walkthrough found that nobody reads
-/// a weak grey one — was the least readable thing on it, in the theme half the
-/// machines in the world are set to.
+/// background and are not darkened for a light one.** On the light card the
+/// first measures 2.79:1 and the second 3.76:1, where WCAG asks 4.5:1 for body
+/// text and ordinary text on the same card measures 7.59:1.
 ///
-/// Dark mode keeps egui's orange, which measures 7.53:1 and needs no help. Its
-/// red does not: pure red on the dark card is 4.31:1, under the same bar, so
-/// [`error_colour`] lightens it there rather than leaving the one theme that
-/// was looked at failing too.
+/// Dark mode keeps egui's orange, which measures 7.53:1. Its red does not pass:
+/// pure red on the dark card is 4.31:1, so [`error_colour`] lightens it there.
 ///
-/// **The ground all of that is measured against is `Visuals::panel_fill`**, and
-/// saying so is what the first pass at this got wrong. `Frame::group` — what
-/// the card is drawn in — sets a margin, a corner radius and a stroke and no
-/// fill at all, so the pixel behind these lines is the panel's: grey 27 in dark
-/// mode and grey 248 in light. The dark figures above were first recorded
-/// against grey 32, which is `faint_bg_color` composited over the panel and is
-/// not drawn anywhere near the card, and every one of them came out low.
+/// **All of that is measured against `Visuals::panel_fill`.** `Frame::group`,
+/// which the card is drawn in, sets a margin, a corner radius and a stroke and
+/// no fill, so the pixel behind these lines is the panel's: grey 27 in dark
+/// mode and grey 248 in light.
 ///
-/// These are the card's colours and not a theme, which is why they live here
-/// rather than in a `Visuals` this application would then have to maintain
-/// whole.
+/// These are the card's colours and not a theme, so that this application has
+/// no `Visuals` to maintain.
 fn warn_colour(visuals: &egui::Visuals) -> egui::Color32 {
     if visuals.dark_mode {
         visuals.warn_fg_color
@@ -1065,20 +1051,11 @@ impl App {
                 dialog = dialog.set_directory(folder);
             }
             if let Some(name) = suggested {
-                // **Not escaped**, and it was for a few hours on 2026-08-27,
-                // which was wrong. This field's value becomes the name of a
-                // file on disk: the comment above says the content file's own
-                // name is offered and that renaming it is the person's choice, so
-                // what goes in has to be a name. `display_name` renders a name
-                // for reading — it turns U+202E into the eight characters
-                // `\u{202E}` — and prefilling that meant Extract-to defaulted
-                // to writing a file literally called `report\u{202E}fdp.exe`,
-                // where `\` is a path separator on Windows. `slipcase-open`
-                // writes the real name, so the two had come to disagree.
-                //
-                // The rule SPEC §3 states is about displaying a name. A text
-                // field whose contents become a path is not a display, and the
-                // card and the *Extracted to* line, which are, keep the escape.
+                // **Not escaped.** SPEC §3's rule is about displaying a name,
+                // and this field's value becomes the name of a file on disk.
+                // `display_name` turns U+202E into the eight characters
+                // `\u{202E}`, and `\` is a path separator on Windows. The card
+                // and the *Extracted to* line are displays, and escape.
                 dialog = dialog.set_file_name(name);
             }
             // A save dialog for the one question that names a file that does
@@ -1214,10 +1191,7 @@ fn chords(ui: &egui::Ui) -> (bool, bool) {
 
 /// The two ways into a container, in the order they are offered.
 ///
-/// A function rather than the constant this was until German arrived: a
-/// `const` cannot call a lookup, and these are the same two labels the toolbar
-/// draws, so they have to come from the same catalogue entry or the window
-/// says one thing in two places.
+/// A function because a `const` cannot call a lookup.
 fn ways_in() -> [(&'static str, Pressed); 2] {
     [
         (t("Open a container…"), Pressed::Open),
@@ -1275,14 +1249,10 @@ fn nothing_open(
             "Open a container to see what is in it, or make one out of a file.",
         ));
         ui.add_space(12.0);
-        // The width is measured and handed over rather than left to the
-        // layout, and looking at the window is what settled that.
-        // `vertical_centered` centres each child it is given by the size that
-        // child asked for, and `ui.horizontal` asks for the whole width it is
-        // offered — so a full-width row inside a centred column put both
-        // buttons hard against the left edge under a centred heading, which is
-        // how this drew until somebody looked. Every assertion in this file
-        // passed against it.
+        // `vertical_centered` centres each child by the size that child asked
+        // for, and `ui.horizontal` asks for the whole width it is offered,
+        // which puts both buttons hard against the left edge. So the width is
+        // measured and handed over.
         let row = egui::vec2(row_width(ui, &ways_in()), 0.0);
         ui.allocate_ui_with_layout(
             row,
@@ -1332,14 +1302,10 @@ fn facts(ui: &mut egui::Ui, content: &Content, from_elsewhere: bool) {
     // label sits beside a button that hands the file to whatever the
     // system registered for `.exe`.
     //
-    // Measured 2026-08-27, and this is not the toolkit that applies it:
-    // egui lays glyphs out in logical order and gives every one of these
-    // characters zero advance width, so the override was never obeyed
-    // here and the name simply rendered a character short. That is the
-    // reason to escape rather than a reason not to. epaint carries a
-    // to-do to heed them, so the immunity is somebody else's omission
-    // and is scheduled to end; and a name that renders a character short
-    // is already a name this card is not telling the truth about.
+    // egui does not apply the override itself: it lays glyphs out in logical
+    // order and gives every one of these characters zero advance width, so the
+    // name renders a character short. That is still a name this card would not
+    // be telling the truth about, and epaint has a to-do to heed them.
     ui.label(egui::RichText::new(slpc::display_name(&content.name).into_owned()).strong());
     ui.label(content.size_line());
     // Silent where the platform would not answer, rather than saying it
@@ -1506,11 +1472,8 @@ fn card(
                 ));
             }
             Extraction::Cancelled => {
-                // True now, and it was not until 2026-08-27: extraction
-                // used to truncate the destination before reading a byte,
-                // so stopping destroyed a file somebody had chosen to
-                // replace and then deleted it. Nothing is opened at the
-                // destination until the content file is whole.
+                // True because nothing is opened at the destination until the
+                // content file is whole.
                 ui.label(t("Stopped. Nothing was left behind."));
             }
             Extraction::Failed(why) => {
@@ -1998,21 +1961,13 @@ mod tests {
     }
 
     /// The defect this catches is the card's coloured lines being unreadable in
-    /// the theme nobody looked at. Measured in the window on 2026-08-26: the
-    /// provenance line was 2.79:1 on the light card and the failure line
-    /// 3.76:1, where ordinary text beside them is 7.59:1, and pure red was
-    /// 4.31:1 even on the dark card. WCAG asks 4.5:1 for body text.
+    /// one of the two themes. It holds both to WCAG's 4.5:1 for body text. The
+    /// lines are coloured because nobody reads a weak grey one, so a colour
+    /// that cannot be read is the same defect again.
     ///
-    /// It holds both themes to that bar, because the reason this line is
-    /// coloured at all is that a walkthrough found nobody reads a weak grey
-    /// one — a colour that cannot be read is the same defect wearing the other
-    /// hat.
-    ///
-    /// The body-text figure is computed here rather than written beside the
-    /// bar, because the first pass at this quoted 19.77:1 — pure black on the
-    /// light panel, which egui does not draw body text in. Every number in
-    /// these comments is now one this test produces, so a figure that drifts
-    /// from the code is a failure rather than a sentence nobody re-runs.
+    /// The body-text figure is computed here rather than written down, so that
+    /// a figure in [`warn_colour`]'s comment that drifts from the code is a
+    /// failure.
     #[test]
     fn the_cards_coloured_lines_can_be_read_in_either_theme() {
         for visuals in [
@@ -2063,10 +2018,9 @@ mod tests {
     }
 
     /// Ctrl+Z takes the last edit back and Ctrl+Shift+Z puts it again,
-    /// through the window, with the chord taken before a field could. Found
-    /// wanting by hand on 2026-09-07: a comment edited in the tree could not
-    /// be taken back, and Ctrl+Z reached only egui's undo of a focused
-    /// field's text.
+    /// through the window, with the chord taken before a field could. The
+    /// defect this catches is Ctrl+Z reaching only egui's undo of a focused
+    /// field's text, so that an edit made in the tree cannot be taken back.
     #[test]
     fn the_undo_and_redo_chords_reach_the_flyleaf() {
         let dir = tempfile::tempdir().expect("a scratch directory");
@@ -2221,26 +2175,19 @@ mod tests {
     /// measure, under a style that is not the default one.
     ///
     /// **The defect this catches is two buttons drawn against the left edge
-    /// under a centred heading**, which is how the empty state looked until
-    /// somebody took a screenshot: `vertical_centered` centres a child by the
+    /// under a centred heading.** `vertical_centered` centres a child by the
     /// size that child asked for, and `ui.horizontal` asks for the whole width
-    /// it is offered. `row_width` is what the row asks for instead, and it is
-    /// only worth having if it agrees with the buttons — a number too small
-    /// clips the second button, and one too large puts the pair off centre by
-    /// half the error.
+    /// it is offered. `row_width` is what the row asks for instead, and it has
+    /// to agree with the buttons: a number too small clips the second button,
+    /// and one too large puts the pair off centre by half the error.
     ///
     /// Asked under a changed style as well as the default, because the failure
     /// this guards against is somebody replacing the measurement with a
     /// constant that happens to be right on the machine they wrote it on.
-    /// Broken deliberately by writing the default padding in as a number: the
-    /// row then asks for 24 where the buttons measure 56.
-    ///
-    /// **It does not reach the text.** `__run_test_ui` carries no font data —
-    /// measured, and a galley for any string comes back zero wide — so what
-    /// this compares is the padding and the spacing on both sides while both
-    /// labels measure nothing. The half about text was checked by looking at
-    /// the window, which is the only place it can be, and a person at a keyboard is
-    /// where that run is recorded.
+    /// **It does not reach the text.** `__run_test_ui` has no font data, so a
+    /// galley for any string comes back zero wide, and what this compares is
+    /// the padding and the spacing. The text can only be checked by looking at
+    /// the window.
     #[test]
     fn the_row_of_ways_in_measures_what_the_buttons_measure() {
         for padding in [4.0_f32, 12.0] {
@@ -2313,10 +2260,7 @@ mod tests {
     /// chose.** A container being made ends by calling `show`, exactly as
     /// opening one does, so a person who opens a container while one is being
     /// packed watches it replaced a moment later by a container they asked for
-    /// earlier — and any unsaved edit to the one they opened goes with it. The
-    /// window already allowed one dialog at a time for the same reason; this
-    /// is that rule reaching the other thing that finishes by replacing the
-    /// container.
+    /// earlier, and any unsaved edit to the one they opened goes with it.
     #[test]
     fn nothing_else_is_offered_while_a_container_is_being_made() {
         let dir = tempfile::tempdir().expect("a temporary directory");
@@ -2413,16 +2357,11 @@ mod tests {
     }
 
     /// The Windows counterpart of the test above, which is `cfg`-gated to Linux
-    /// because it marks the container with an extended attribute. Until the
-    /// provenance walkthrough was run on 2026-08-26 nothing on this platform
-    /// covered the card's line at all — the arm compiled and its own tests
-    /// never reached the window. The defect it catches is the same one: the
-    /// line going missing, or appearing on every container and so meaning
-    /// nothing.
+    /// because it marks the container with an extended attribute. The defect it
+    /// catches is the same one.
     ///
-    /// The stream is the shape a browser really writes, checked against 24
-    /// downloads on the machine this was written on: `ZoneId=3` first, then the
-    /// two URLs.
+    /// The stream is the shape a browser writes: `ZoneId=3` first, then the two
+    /// URLs.
     #[cfg(target_os = "windows")]
     #[test]
     fn a_container_from_elsewhere_says_so_and_a_local_one_does_not() {
@@ -2521,10 +2460,9 @@ mod save_failure_tests {
 
     /// A save that could not happen has to say so.
     ///
-    /// It did not: the message was drawn only where the document was not
-    /// edited, and a save that fails changes nothing, so the document is still
-    /// edited and the mark saying so took the place of the reason. Pressing
-    /// Save looked like pressing nothing.
+    /// A save that fails changes nothing, so the document is still edited, and
+    /// a mark saying so that takes the place of the reason makes pressing Save
+    /// look like pressing nothing.
     #[test]
     fn a_save_that_cannot_happen_says_why() {
         let dir = tempfile::tempdir().expect("a temporary directory");
@@ -2571,8 +2509,7 @@ mod save_failure_tests {
 
         app.save();
 
-        // Both notes, and not one or the other: the document is still edited,
-        // and that is the state the reason used to be hidden behind.
+        // Both notes, and not one or the other: the document is still edited.
         let (edited, said) = app.notes();
         assert!(edited, "a save that failed leaves the document edited");
 

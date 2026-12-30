@@ -104,7 +104,6 @@ pub struct Session {
 }
 
 impl Session {
-    /// The session's own directory.
     #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
@@ -193,27 +192,6 @@ impl Session {
     }
 }
 
-// **There was a retry here, and it was removed because what it waited for does
-// not pass.** `823a972` made `remove` keep trying for three hundred
-// milliseconds, on the strength of two observations: a session directory that
-// would not go, and the same directory going without complaint a minute later.
-// The second was read as the condition clearing on its own.
-//
-// It is not. The removals that failed were the packaged product's and the ones
-// that succeeded were another process's, and that difference is the whole
-// defect — see `platform_base` below, where the measurement is. A packaged
-// process asking for `%LOCALAPPDATA%` is given a redirected view it is not told
-// about, and a directory belonging to the layer underneath that view can never
-// be removed through it, however long anybody waits. Fifteen of them survived
-// twelve seconds of retrying.
-//
-// So the retry addressed nothing, and its doc comment asserted a cause that is
-// now measured false. `CLAUDE.md` says an unproven claim is worse than no
-// claim, because the next reader cannot tell it from a proven one; a disproven
-// one left in place is worse again. If a removal here is ever seen to fail
-// transiently for a reason somebody has measured, a retry comes back with that
-// measurement attached.
-
 /// The per-user state directory this build keeps sessions under.
 ///
 /// `$XDG_STATE_HOME` on Linux, which is defined for state that must survive a
@@ -245,31 +223,22 @@ fn platform_base() -> Option<PathBuf> {
 /// than assumed.
 ///
 /// **A packaged process that asks for `%LOCALAPPDATA%` does not get it, and is
-/// not told.** Measured on 2026-09-05 against the installed 0.1.4 package: with
-/// both roots emptied and a container opened through the shell verb, no
-/// `%LOCALAPPDATA%\slipcase-open` was created at all and the session appeared
-/// under `…\Packages\<family>\LocalCache\Local\slipcase-open\sessions`. MSIX
-/// redirects that variable, and the read view is *merged*, so the process also
-/// sees whatever is in the real location and cannot tell the two apart.
+/// not told.** MSIX redirects that variable to
+/// `…\Packages\<family>\LocalCache\Local`, and the read view is *merged*, so
+/// the process also sees whatever is in the real location and cannot tell the
+/// two apart.
 ///
-/// **That merge is what produced the sessions surviving their own removal**, a
-/// defect with three explanations measured and found wrong first. A redirection
+/// **A session in the merged view cannot be removed through it.** A redirection
 /// layer can tombstone a *file* in the layer beneath it and cannot remove a
-/// *directory* there, so `remove_dir_all` unlinked the content file and failed
-/// on `content/` with `ERROR_SHARING_VIOLATION` — for ever, not transiently,
-/// and with no process holding anything. Measured the same day: the same
-/// executable, byte for byte, with the same package identity, removes the
-/// directory when it runs from a staging tree and never removes it when it runs
-/// from the package's install location; fifteen such directories survived
-/// twelve seconds of a packaged sweep retrying them, while any other process
-/// removed each one on the first ask.
+/// *directory* there, so `remove_dir_all` unlinks the content file and fails on
+/// `content/` with `ERROR_SHARING_VIOLATION`, for as long as it is retried and
+/// with no process holding anything. Any other process removes it on the first
+/// ask.
 ///
-/// So the answer is to stop asking for a path this process will not be given.
-/// `LocalCacheFolder` and not `LocalFolder`: both were measured to create and
-/// remove cleanly here, and the cache is the one Windows neither roams nor
-/// includes in a device backup, which is what a copy of somebody's content file
-/// should be — DESIGN §17's backup-exposure question, settled on this platform
-/// by where the directory is rather than by a warning about it.
+/// `LocalCacheFolder` and not `LocalFolder`: both create and remove cleanly,
+/// and the cache is the one Windows neither roams nor includes in a device
+/// backup, which is what a copy of somebody's content file should be (DESIGN
+/// §17).
 #[cfg(target_os = "windows")]
 fn platform_base() -> Option<PathBuf> {
     package_store().or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
@@ -278,23 +247,17 @@ fn platform_base() -> Option<PathBuf> {
 /// Where Windows says this package keeps its data, or `None` where there is no
 /// package.
 ///
-/// **On a thread of its own, and that is not caution.** Answering this enters a
-/// COM apartment, and the launch path enters a single-threaded one later
-/// because `ShellExecuteEx` hands work to shell extensions that require it
-/// (`platform::shell`). A multi-threaded apartment entered here first would
-/// make that call fail with `RPC_E_CHANGED_MODE` and leave the launcher running
-/// in the wrong model — a real regression bought for a path lookup. A thread
-/// that exits takes its apartment with it.
+/// **On a thread of its own.** Answering this enters a multi-threaded COM
+/// apartment, and the launch path needs a single-threaded one, because
+/// `ShellExecuteEx` hands work to shell extensions that require it
+/// (`platform::shell`) and would fail with `RPC_E_CHANGED_MODE`. A thread that
+/// exits takes its apartment with it.
 ///
 /// **Identity is asked about before `WinRT` is touched, because without a package
-/// `ApplicationData::Current` does not fail — it crashes.** Measured while
-/// writing this: the suite died with `STATUS_ACCESS_VIOLATION` the first time
-/// this function ran in a test binary, which has no package. So the question
-/// *is there a package* is put to a plain Win32 call that answers it with an
-/// error code, and the `WinRT` call is only ever made where the answer was yes.
-/// `Toast::connect` gets away with the direct attempt because
-/// `CreateToastNotifier` refuses politely; this one does not, and the two are
-/// not interchangeable.
+/// `ApplicationData::Current` does not fail, it crashes** with
+/// `STATUS_ACCESS_VIOLATION`. So *is there a package* is put to a plain Win32
+/// call that answers with an error code. `Toast::connect` can make its attempt
+/// directly because `CreateToastNotifier` refuses with an error.
 #[cfg(target_os = "windows")]
 fn package_store() -> Option<PathBuf> {
     if !packaged() {
@@ -729,13 +692,11 @@ mod tests {
     #[test]
     fn with_no_package_around_it_the_root_is_the_one_the_environment_names() {
         // The suite runs unpackaged, so `package_store` has nothing to answer
-        // with and the fallback is what decides. This pins that: the lookup
-        // added for the packaged case must not change where an ordinary build
-        // keeps its sessions, which is where every existing install's are.
+        // with and the fallback is what decides. This pins that an ordinary
+        // build keeps its sessions there.
         //
-        // What it cannot check is the packaged answer, because a test binary
-        // cannot have package identity. That half is measured against an
-        // installed package and written up in `platform_base`.
+        // It cannot check the packaged answer, because a test binary has no
+        // package identity.
         assert!(super::package_store().is_none());
         let named = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
         assert_eq!(

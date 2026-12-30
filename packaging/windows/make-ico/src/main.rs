@@ -8,10 +8,6 @@
 //! rasterized artifacts are committed to a repository that otherwise holds only
 //! sources.
 //!
-//! The name is narrower than the job and is kept anyway: `windows.yml` runs
-//! this package by name and `packaging/windows/README.md` refers to it, and
-//! renaming a tool to widen its remit costs more than the sentence it saves.
-//!
 //! Author: David M. Anderson
 //! Built with AI assistance (Claude, Anthropic)
 
@@ -62,15 +58,12 @@ const SCALES: &[u32] = &[100, 125, 150, 200, 400];
 /// The sizes the shell asks for when it wants an icon rather than a tile.
 const TARGET_SIZES: &[u32] = &[16, 24, 32, 48, 256];
 
-/// The three forms of each target size, and the reason this list exists.
+/// The three forms of each target size.
 ///
 /// `BackgroundColor` in `AppxManifest.xml` is `transparent`, so where Windows
-/// draws a *plated* icon it fills the plate with the user's accent colour. On
-/// the taskbar that put this drawing on a purple square — measured on
-/// 2026-08-28 against an accent of `#744DA9`, which is where the colour came
-/// from — while the side-loaded install draws the same icon unplated from
-/// `slipcase.ico`. One application with two faces, which is what the manifest's
-/// own comment about matching `install.ps1` exists to prevent.
+/// draws a *plated* icon it fills the plate with the user's accent colour,
+/// while the side-loaded install draws the same icon unplated from
+/// `slipcase.ico`.
 ///
 /// An `altform-unplated` asset is what tells the shell not to plate. The light
 /// variant is the same pixels: this drawing is coloured rather than monochrome,
@@ -85,8 +78,7 @@ const ALTFORMS: &[&str] = &["", "_altform-unplated", "_altform-lightunplated"];
 /// about two thirds of it, where an icon-shaped asset — the store logo, the
 /// application list entry, the file type — is drawn at the size it is given
 /// and wants the whole of it, which is also what `slipcase.ico` does at every
-/// size it holds. **Only a look at real tiles settles the two thirds**, and
-/// that look was taken and it settled them; `git log` has it.
+/// size it holds. Looking at real tiles settled the two thirds.
 ///
 /// `slipcase.png` is the file type association logo and is a single 256, not a
 /// set: without a `resources.pri` the shell resolves no `targetsize-` variants,
@@ -152,9 +144,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Written fresh every time. A renamed or dropped asset would otherwise be
-    // left behind by a rebuild, and `windows.yml` compares this directory
-    // against a rebuild — so a stale file would sit in the package and in the
-    // tree with nothing objecting to it.
+    // left behind by a rebuild and shipped in the package.
     if assets.exists() {
         std::fs::remove_dir_all(&assets)?;
     }
@@ -191,12 +181,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The store listing logo, which is not in the package and must not be.
     //
     // Partner Center's *Store logo* field is a listing image rather than a
-    // package asset: it refuses anything but 1080x1080 or 2160x2160, measured
-    // 2026-08-29 against the live form after this repository had assumed the
-    // 300x300 the older documentation describes. Writing it beside the package
-    // assets rather than into them is deliberate — a file added to `assets`
-    // lands in the MSIX, and a package that gains a file has to be certified
-    // again for an image no installed copy would ever read.
+    // package asset, and refuses anything but 1080x1080 or 2160x2160. A file
+    // added to `assets` lands in the MSIX, and a package that gains a file has
+    // to be certified again.
     if listing.exists() {
         std::fs::remove_dir_all(&listing)?;
     }

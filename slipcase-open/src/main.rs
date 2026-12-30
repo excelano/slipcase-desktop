@@ -23,16 +23,11 @@
 #![cfg_attr(not(windows), forbid(unsafe_code))]
 // No console of its own, and this is behaviour rather than appearance.
 //
-// A console subsystem binary always has a terminal, so `is_terminal` below was
-// answering yes to a double-click and the voice was the client's — which is the
-// branch where the instance says nothing through DESIGN §9's channel, because a
-// person is taken to be reading the lines it hands back. Measured on 2026-09-01
-// against the packaged build: the narration appeared in a console window that
-// stayed open for the life of the session, and no toast was ever raised.
-//
-// So the subsystem is what makes the channel fire on a double-click, and the
-// console window it also removes is the smaller half of it. `attach_console`
-// gives the terminal back to an invocation that came from one.
+// A console subsystem binary always has a terminal, so `is_terminal` below
+// would answer yes to a double-click. The voice would then be the client's,
+// which is the branch where the instance says nothing through DESIGN §9's
+// channel, and no toast would ever be raised. `attach_console` gives the
+// terminal back to an invocation that came from one.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::io::IsTerminal as _;
@@ -184,8 +179,7 @@ fn main() -> ExitCode {
     ]);
 
     let cli = Cli::parse();
-    // A verb, or a bare path meaning `open`, or neither — and neither is what
-    // clap used to refuse for us, so it is refused here in the same shape.
+    // A verb, or a bare path meaning `open`, or neither.
     let double_clicked = cli.verb.is_none();
     let verb = match (cli.verb, cli.container) {
         (Some(verb), _) => Some(verb),
@@ -380,15 +374,10 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     //
     // DESIGN §5.1 says a refused container is told about in a way that cannot
     // be missed "and the standing list carries it afterwards in the one colour
-    // reserved for it". A refusal holds no session, so DESIGN §8's exit rule
-    // was ending this process before the icon existed. Measured on 2026-09-06
-    // against the installed package: on a cold double-click of a container that
-    // must be refused, `standing` was never reached at all, while the same
-    // double-click with an instance already running showed the icon — because
-    // that icon belonged to the earlier invocation.
-    //
-    // An `open` that succeeded has a session and is not idle, so this raises
-    // nothing that is then immediately put down.
+    // reserved for it". A refusal holds no session, so without an icon DESIGN
+    // §8's exit rule ends this process before there is one. An `open` that
+    // succeeded has a session and is not idle, so this raises nothing that is
+    // then immediately put down.
     let standing = standing(typed);
     if !has_a_reason_to_stay(
         instance.is_idle(),
@@ -402,11 +391,8 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
         // fail to reach an instance that is not there.
         drop(listener);
         // **But a refusal this invocation raised may still be on the screen.**
-        // DESIGN §12's box belongs to this process, and returning here is what
-        // took it down before it had drawn — the whole of the defect measured
-        // on 2026-09-06, where the first container refused after a restart said
-        // nothing at all and the second, with an instance by then running, said
-        // it every time.
+        // DESIGN §12's box belongs to this process, and returning here would
+        // take it down before it had drawn.
         see_out(&outside, typed);
         return match &response {
             Response::Ok(_) => say(&response),
@@ -452,13 +438,11 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
 
 /// Do not end while a refusal this process raised is still on the screen.
 ///
-/// **Only where the dialog is the whole of what was said.** At a command line
-/// the refusal is already in the text and in the exit code, so a modal that
-/// outlived the command would be the worse failure of the two: measured on
-/// 2026-09-06, a packaged `slipcase-open open` with its output redirected sat
-/// waiting on a box nobody was there to close, which is a script stopped dead.
-/// A double-click has no text and no exit code anybody reads, and there the box
-/// is the entire message — see [`present::Channel::stay_until_seen`].
+/// **Only where the dialog is all that was said.** At a command line the
+/// refusal is already in the text and in the exit code, and a script with its
+/// output redirected would stop dead, waiting on a box nobody is there to
+/// close. A double-click has neither, and the box is the message. See
+/// [`present::Channel::stay_until_seen`].
 ///
 /// The same question as [`standing`] asks, and deliberately the same answer:
 /// who started this decides both whether an icon is raised and whether a dialog
@@ -728,9 +712,8 @@ fn settings(root: &Path, door: &Path) -> Fallible {
 /// own rule rather than a special case.** The command line is the floor beneath
 /// the tray: a terminal *is* a standing list, `sessions` answers the same
 /// question, and the person is looking at the output already. It is also what
-/// keeps DESIGN §8's exit rule intact for that invocation — an `open` typed at
-/// a prompt that never returned would be a worse command than the one it
-/// replaced.
+/// keeps DESIGN §8's exit rule intact for that invocation: an `open` typed at a
+/// prompt returns.
 ///
 /// Everything else — a double-click, the context menu, the window — has no
 /// terminal and gets an icon that stays until it is asked to leave.
@@ -745,26 +728,20 @@ fn standing(typed: bool) -> Box<dyn present::Standing> {
     Box::new(present::Nowhere)
 }
 
-/// Whether a command line started this, which is the rule above written as a
-/// question this process can actually answer.
+/// Whether a command line started this.
 ///
-/// **Not `is_terminal`, and that is a correction.** `is_terminal` asks whether
-/// the error stream is a screen, and a shell that redirects one —
-/// `slipcase-open open x.slpc 2> log`, or this crate's own process tests, which
-/// spawn with pipes — is a command line that answers no. Measured on
-/// 2026-09-06: with the standing list raised before the exit decision, a piped
-/// refusal was given a tray and stayed, and two of `tests/the_process.rs` hung
-/// on it. While the icon was only raised for an invocation that was staying
-/// anyway, the wrong answer here cost nothing and so went unnoticed.
+/// **Not `is_terminal`**, which asks whether the error stream is a screen. A
+/// shell that redirects one, such as `slipcase-open open x.slpc 2> log` or this
+/// crate's own process tests, is a command line that answers no, and it would
+/// be given a tray and never return.
 ///
 /// Explorer gives a windows-subsystem process no standard handles at all, and
 /// [`attach_console`] has already joined the parent's console where there was
 /// one — so *were we given an error stream* separates a shell from a
 /// double-click where *is it a screen* does not.
 ///
-/// [`Voice`] keeps `is_terminal`, and that is not an inconsistency: it asks
-/// whether somebody is reading the lines handed back, which a redirect really
-/// does change.
+/// [`Voice`] uses `is_terminal`, because it asks whether somebody is reading
+/// the lines handed back, which a redirect does change.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn from_a_command_line() -> bool {

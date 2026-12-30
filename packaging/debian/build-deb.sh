@@ -136,14 +136,9 @@ install -m 0644 "${root}/LICENSE" "${stage}/usr/share/doc/slipcase-desktop/copyr
 # repository has no other way to see what changed between two versions, and
 # DESIGN.md §8 sends this package through one.
 #
-# Hand-written rather than derived from `git log`, which was the alternative
-# considered. Deriving it would need a git checkout, which `--programs` exists so
-# that a build does not need; there are no release tags to divide the history
-# into versions, so every release would re-list every commit; and a commit
-# subject here is written for whoever maintains this rather than for whoever is
-# deciding whether to upgrade. `git log` stays the record of why the code is
-# the way it is. The changelog is the record of what changed for a person who
-# installed it, and they are not the same document.
+# Hand-written rather than derived from `git log`. A build needs no git
+# checkout, and a commit subject is written for whoever maintains this rather
+# than for whoever is deciding whether to upgrade.
 #
 # `-n` so the compressed copy carries no name or timestamp of its own. That is
 # what lintian's `package-contains-timestamped-gzip` is about, and it is also

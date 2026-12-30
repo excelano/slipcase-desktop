@@ -35,7 +35,7 @@ pub fn opens_with(content_name: &str) -> Option<String> {
 /// card to say nothing where the platform will not answer.
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 #[must_use]
-pub fn opens_with(_payload_name: &str) -> Option<String> {
+pub fn opens_with(_content_name: &str) -> Option<String> {
     None
 }
 
@@ -90,23 +90,16 @@ mod linux {
 
     /// A directory of this process's own to put the probes in.
     ///
-    /// **A private directory, not a predictable one, and this is the second
-    /// time that distinction has cost something here.** It used to be
-    /// `$TMPDIR/slipcase-desktop-probe-<pid>`, and every part of that was
-    /// wrong. `/tmp` is world-writable, a process id is guessable and reused,
-    /// `create_dir_all` succeeds on a path that already exists — including a
-    /// symbolic link to somewhere else — and `fs::write` follows one. So
-    /// anybody with an account on the machine could plant that path, and
-    /// opening a container would then create or truncate a file of the
-    /// container's choosing in a directory of theirs: measured 2026-08-27, a 35
-    /// byte `authorized_keys` became four NUL bytes, with no user action beyond
-    /// opening the container, because this runs from `Opened::open` at startup.
+    /// **A private directory, not a predictable one.** `/tmp` is
+    /// world-writable, `create_dir_all` succeeds on a path that already exists,
+    /// a symbolic link included, and `fs::write` follows one. Under a guessable
+    /// name, anybody with an account on the machine could plant that path, and
+    /// opening a container would then truncate a file of the container's
+    /// choosing in a directory of theirs.
     ///
-    /// The mode matters as much as the name. `tempfile`'s directories go
-    /// through the umask — 0755 under the common one — so the probes, which
-    /// carry the content file's filename, were readable by every account on
-    /// the machine. `Cargo.toml` already argued all of this about the *other*
-    /// scratch directory and this code did not get the message.
+    /// The mode matters as much as the name: `tempfile` puts its directories
+    /// through the umask, and the probes have the content file's filename on
+    /// them, which every account on the machine could then read.
     fn probe_dir() -> Option<tempfile::TempDir> {
         tempfile::Builder::new()
             .prefix("slipcase-probe-")
@@ -213,17 +206,13 @@ mod linux {
 
         /// **The probe cannot be aimed by anybody but this process.**
         ///
-        /// The defect this catches truncated a file of the container's choosing
-        /// in a directory of the attacker's. The probe directory used to be
-        /// `$TMPDIR/slipcase-desktop-probe-<pid>`: `/tmp` is world-writable, a
-        /// process id is guessable, `create_dir_all` succeeds on a path that is
-        /// already a symbolic link, and `fs::write` follows one. Measured
-        /// 2026-08-27, a 35-byte `authorized_keys` became four NUL bytes, from
-        /// opening a container and nothing else.
+        /// The defect this catches is a probe directory at a guessable path,
+        /// through which another account can have a file of the container's
+        /// choosing truncated in a directory of theirs. [`probe_dir`] says how.
         ///
-        /// Plant the old path at this process's own id and ask the question the
-        /// card asks. Nothing may reach the victim. Restore `probe_dir` to the
-        /// pid-named path and this fails.
+        /// Plants `$TMPDIR/slipcase-desktop-probe-<pid>` for this process's own
+        /// id and asks the question the card asks. Nothing may reach the
+        /// victim. Make `probe_dir` use that path and this fails.
         #[test]
         fn a_planted_directory_cannot_catch_the_probe() {
             /// Removes the planted directory however this test leaves.
@@ -272,9 +261,8 @@ mod linux {
         ///
         /// The probes carry the content file's filename, so a world-listable
         /// directory publishes what somebody opened to every account on the
-        /// machine. `tempfile` puts its directories through the umask — 0755
-        /// under the common one — so this has to be asked for, and this crate
-        /// recorded the opposite as fact until it was measured.
+        /// machine. `tempfile` puts its directories through the umask, so this
+        /// has to be asked for.
         #[test]
         fn the_probe_directory_is_private() {
             let dir = probe_dir().expect("a probe directory");
@@ -322,17 +310,15 @@ mod windows {
     /// Where a per-user choice of application is recorded, one subkey per
     /// extension.
     ///
-    /// It beats the machine-wide association under `HKCR`, and reading only
-    /// the machine-wide key is the defect that hides here: on the machine this
-    /// was written on `.txt` is `txtfile` machine-wide and something else
-    /// entirely per user.
+    /// It beats the machine-wide association under `HKCR`, so reading only the
+    /// machine-wide key names an application the platform would not use.
     const USER_CHOICE: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts";
 
     /// The shell's cache of friendly names it has already resolved.
     ///
-    /// Measured as the only place a plain name for Notepad or for Explorer
-    /// appears on this machine: neither carries a `FriendlyAppName` of its own
-    /// and both spell theirs as a resource reference this crate cannot follow.
+    /// The only place a plain name for Notepad or for Explorer appears: neither
+    /// has a `FriendlyAppName` of its own, and both spell theirs as a resource
+    /// reference this crate cannot follow.
     const MUI_CACHE: &str =
         "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache";
 
@@ -361,11 +347,9 @@ mod windows {
     /// The `ProgID` the platform would open this extension with.
     ///
     /// A per-user choice wins outright, including where it names a `ProgID` that
-    /// is not registered. That is measured rather than assumed: `.txt` here
-    /// chooses a packaged application that is no longer installed, and
-    /// `AssocQueryString` answers nothing for it rather than falling back to
-    /// the machine-wide `txtfile`. Falling back would name an application the
-    /// platform would not actually use.
+    /// is not registered: `AssocQueryString` answers nothing for one rather
+    /// than falling back to the machine-wide choice, and falling back here
+    /// would name an application the platform would not use.
     pub fn progid_for(extension: &str) -> Option<String> {
         if let Some(chosen) = value(
             CURRENT_USER,
@@ -484,11 +468,10 @@ mod windows {
     /// `%NAME%` replaced with what the lookup gives, and left standing where it
     /// gives nothing.
     ///
-    /// No open command measured here used one — every one held an absolute
-    /// path — but `%SystemRoot%\system32\...` is a documented shape. A path
-    /// left holding a literal `%SystemRoot%` matches no key and no cache entry,
-    /// which is the honest failure; substituting an empty string would build a
-    /// path that could match something else.
+    /// `%SystemRoot%\system32\...` is a documented shape. A path left holding a
+    /// literal `%SystemRoot%` matches no key and no cache entry, so the lookup
+    /// finds nothing; substituting an empty string would build a path that
+    /// could match something else.
     fn expand_in(text: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
         let mut out = String::with_capacity(text.len());
         let mut rest = text;

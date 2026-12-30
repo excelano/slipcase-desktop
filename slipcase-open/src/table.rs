@@ -56,13 +56,11 @@ impl<T> Default for Table<T> {
 }
 
 impl<T> Table<T> {
-    /// An empty table.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// How many sessions are open.
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -130,7 +128,6 @@ impl<T> Table<T> {
         }
     }
 
-    /// Drop a session and hand it back.
     pub fn remove(&mut self, container: &Path) -> Option<T> {
         let at = self.position(container)?;
         Some(self.entries.remove(at).held)

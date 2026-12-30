@@ -10,13 +10,10 @@
 //! stops applying, which is not true of anything this application writes for
 //! itself. The same section is explicit that application settings must never be
 //! read from the normal key while policy is in effect, and that is not enforced
-//! here: it is [`policy::resolve`], through `user_may_extend`, which is where
-//! it belongs because the rule is about precedence rather than about registries.
+//! here but in [`policy::resolve`], through `user_may_extend`.
 //!
-//! **`\Open` under the family key.** The viewer claims the same extension and
-//! will want its own controls; two products sharing one key would mean an
-//! administrator's list for one silently governing the other. `Slipcase` stays
-//! the family and each product has a subkey.
+//! **`\Open` under the family key**, so that an administrator's list for this
+//! program governs nothing else in the family.
 //!
 //! ## What the values look like
 //!
@@ -39,15 +36,12 @@
 //! administrator wrote, ignored quietly for as long as the typo survives.
 //! `notify = "loud"` is the shape of it, and it refuses.
 //!
-//! **A single string where a list belongs is understood rather than refused,
-//! and that is a decision rather than an oversight.** Measured: a `denied`
-//! written as `REG_SZ` reads back as a one-entry list, because the bindings
-//! convert it. Refusing would be defensible and is worse here. DESIGN §10 makes
-//! an unreadable policy fail closed, so refusing a near-miss would stop the
-//! product opening anything at all until somebody found the wrong type — and
-//! the near-miss is not dangerous in either direction: a one-entry `denied`
-//! still denies, and a one-entry `allowed` permits less than was meant, never
-//! more. The refusal is kept for what actually cannot be read.
+//! **A single string where a list belongs is understood rather than refused.**
+//! A `denied` written as `REG_SZ` reads back as a one-entry list, because the
+//! bindings convert it. DESIGN §10 makes an unreadable policy fail closed, so
+//! refusing would stop the product opening anything at all, and the near-miss
+//! is not dangerous: a one-entry `denied` still denies, and a one-entry
+//! `allowed` permits less than was meant.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -73,9 +67,7 @@ const KEY_NOT_THERE: i32 = 0x8007_0002_u32.cast_signed();
 /// Which hive a layer is read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hive {
-    /// `HKEY_LOCAL_MACHINE`.
     Machine,
-    /// `HKEY_CURRENT_USER`.
     User,
 }
 
@@ -157,14 +149,9 @@ impl Source for Registry {
 
 /// A `REG_MULTI_SZ` without the empty string that ends it.
 ///
-/// **Found by running it rather than by reading the documentation.** A list
-/// written with the registry editor came back with a trailing empty entry — the
-/// terminator, which the format requires and which a reader is meant to drop —
-/// and it reached `resolve` as an extension. The symptom was the interface
-/// reporting an entry in a policy list that cannot match any content file, naming an
-/// empty one, to somebody who had written a perfectly ordinary list — which is
-/// worse than it sounds: a person told their policy contains something wrong
-/// looks for a mistake they did not make.
+/// The bindings hand the terminator back as a trailing empty entry. Left in, it
+/// reaches `resolve` as an extension, and the interface reports an entry that
+/// cannot match any content file to somebody who wrote an ordinary list.
 ///
 /// Only the trailing ones go. An empty entry in the *middle* is somebody's
 /// mistake, and `resolve` already names it — dropping that one silently would
@@ -314,9 +301,7 @@ mod tests {
 
     #[test]
     fn the_empty_string_that_ends_a_multi_sz_is_not_an_extension() {
-        // Measured against a real key: a two-entry list read back with a third,
-        // empty, entry, which reached the resolution and made the interface
-        // complain about a list nobody had got wrong.
+        // What a real key gives back for a two-entry list.
         assert_eq!(
             without_the_terminator(vec!["txt".into(), "dwg".into(), String::new()]),
             vec!["txt".to_string(), "dwg".to_string()]

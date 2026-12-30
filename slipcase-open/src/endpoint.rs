@@ -75,7 +75,6 @@ mod unix {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::Path;
 
-    /// One connection.
     pub type Stream = UnixStream;
 
     /// The bound endpoint. Unlinks the socket when it goes.
@@ -85,11 +84,9 @@ mod unix {
         path: std::path::PathBuf,
     }
 
-    /// Connections as they arrive.
     pub type Incoming<'a> = std::os::unix::net::Incoming<'a>;
 
     impl Listener {
-        /// Connections as they arrive.
         pub fn incoming(&self) -> Incoming<'_> {
             self.inner.incoming()
         }
@@ -167,9 +164,7 @@ mod pipe {
     //! arm has to reason about a socket a crashed instance left behind, because
     //! the file outlives the process that held it. A named pipe does not exist
     //! apart from its instances: when the last handle closes, the name is gone.
-    //! Measured 2026-09-01 — after the listener drops, a connect answers
-    //! `NotFound` — and it is why `bind` below is shorter than its counterpart
-    //! rather than for having skipped something it should have done.
+    //! After the listener drops, a connect answers `NotFound`.
     //!
     //! **`FILE_FLAG_FIRST_PIPE_INSTANCE` is the exclusion.** It refuses with
     //! `ERROR_ACCESS_DENIED` where any instance of the name exists already,
@@ -254,13 +249,11 @@ mod pipe {
         }
     }
 
-    /// Connections as they arrive.
     pub struct Incoming<'a> {
         listener: &'a Listener,
     }
 
     impl Listener {
-        /// Connections as they arrive.
         #[must_use]
         pub fn incoming(&self) -> Incoming<'_> {
             Incoming { listener: self }
@@ -523,12 +516,9 @@ pub fn connect(_at: &std::path::Path) -> io::Result<std::net::TcpStream> {
     ))
 }
 
-// The Unix socket's own. Gated at the module rather than per test, which was
-// written so that the day the pipe landed the gate would be one line to
-// reconsider rather than six. That day was Phase 4 and the answer was that the
-// gate stays: what is below tests a socket — its permission bits, and the
-// clearing rule a file that outlives its process needs — and the pipe answers
-// none of those questions. Its tests are in `windows_tests` below.
+// What is below tests a socket: its permission bits, and the clearing rule a
+// file that outlives its process needs. The pipe has neither, and its tests are
+// in `windows_tests` below.
 #[cfg(all(test, unix))]
 mod tests {
     use super::{bind, connect, path};

@@ -39,7 +39,7 @@ Linux:
 `*.slpc` and ships the icon a container is drawn with, so a file manager knows
 what a container is; the entries installed here say what opens one. The type is a
 separate package because every Slipcase product needs it and only one of them
-can ship it — two packages cannot install the same path.
+can ship it: two packages cannot install the same path.
 `packaging/debian/build-deb.sh` builds the packages the Excelano apt repository
 ships. `packaging/README.md` has the detail.
 

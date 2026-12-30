@@ -42,7 +42,6 @@ pub enum Error {
     /// stored with a compression method this build carries no decoder for, or a
     /// container declaring a version it does not implement.
     Unreadable(slpc::Error),
-    /// The content file could not be written.
     Write(slpc::Error),
     /// Where the container came from could not be carried onto the content
     /// file, so opening the content file would not raise the warning opening

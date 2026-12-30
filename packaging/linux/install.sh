@@ -64,8 +64,7 @@ has_both() {
 #
 # Cargo is asked where its target directory is rather than guessed at, because
 # `[build] target-dir` in a Cargo configuration file moves it and no environment
-# variable then says so. Guessing found nothing on the machine this was written
-# on, which is how the guessing came out.
+# variable then says so.
 if [ -z "$programs" ]; then
     target_dir=""
     if command -v cargo >/dev/null 2>&1; then
