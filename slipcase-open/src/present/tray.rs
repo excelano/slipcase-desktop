@@ -39,11 +39,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
     GetCursorPos, GetMessageW, LoadIconW, LoadImageW, PostMessageW, PostQuitMessage,
     RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, TranslateMessage,
-    CW_USEDEFAULT, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTSIZE, LR_LOADFROMFILE, MF_GRAYED,
-    MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
+    CW_USEDEFAULT, HICON, HMENU, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTSIZE, LR_LOADFROMFILE,
+    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
+use crate::i18n::{fill, t, tn};
 use crate::win32::wide;
 
 use super::{menu as items, Chosen, Listed, Mood, Standing, Trouble};
@@ -207,14 +208,19 @@ fn redress(hwnd: HWND, shown: &Shown) {
     // quietly doing, which DESIGN §6.2 has no other place to say: the report
     // that would have said it is `Weight::Routine`, and the default volume
     // drops those for good reason — it is one per save.
-    let text = match (shown.troubles.first(), shown.lines.len()) {
-        (Some(first), _) => format!("Slipcase - {}", first.summary),
-        (None, 0) => "Slipcase - nothing open".to_owned(),
-        (None, 1) => "Slipcase - 1 content file open; saves go back into its container".to_owned(),
-        (None, n) => {
-            format!("Slipcase - {n} content files open; saves go back into their containers")
-        }
+    let says = match (shown.troubles.first(), shown.lines.len() as u64) {
+        (Some(first), _) => first.summary.clone(),
+        (None, 0) => t("nothing open").to_owned(),
+        (None, n) => fill(
+            tn(
+                "{n} content file open; saves go back into its container",
+                "{n} content files open; saves go back into their containers",
+                n,
+            ),
+            &[("n", &n.to_string())],
+        ),
     };
+    let text = format!("Slipcase - {says}");
     set_tip(&mut data, &text);
     data.uFlags = NIF_ICON | NIF_TIP;
     // SAFETY: `data` names a window and id this module added an icon for, and
@@ -451,6 +457,25 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) 
     }
 }
 
+/// One line of the menu. With no `item` it is greyed, and only says something.
+///
+/// # Safety
+///
+/// `menu` is one the caller made and has not destroyed.
+#[allow(unsafe_code)]
+unsafe fn add(menu: HMENU, item: Option<usize>, text: &str) {
+    let text = wide(text);
+    let flags = if item.is_some() {
+        MF_STRING
+    } else {
+        MF_STRING | MF_GRAYED
+    };
+    // SAFETY: the menu is the caller's promise, and Windows copies the text.
+    unsafe {
+        let _ = AppendMenuW(menu, flags, item.unwrap_or(0), PCWSTR(text.as_ptr()));
+    }
+}
+
 /// The menu: what is open, and the way out.
 #[allow(unsafe_code)]
 unsafe fn offer(hwnd: HWND) {
@@ -481,15 +506,9 @@ unsafe fn offer(hwnd: HWND) {
         // version of it worthless, which was three greyed lines offering
         // nothing.
         if !shown.troubles.is_empty() {
-            let _ = AppendMenuW(
-                menu,
-                MF_STRING | MF_GRAYED,
-                0,
-                w!("Needs a look - click one to clear it"),
-            );
+            add(menu, None, t("Needs a look - click one to clear it"));
             for (at, trouble) in shown.troubles.iter().enumerate() {
-                let text = wide(&trouble.summary);
-                let _ = AppendMenuW(menu, MF_STRING, items::dismiss(at), PCWSTR(text.as_ptr()));
+                add(menu, Some(items::dismiss(at)), &trouble.summary);
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         }
@@ -504,11 +523,10 @@ unsafe fn offer(hwnd: HWND) {
             .collect();
         if lines.is_empty() {
             if shown.troubles.is_empty() {
-                let _ = AppendMenuW(
+                add(
                     menu,
-                    MF_STRING | MF_GRAYED,
-                    0,
-                    w!("Nothing open - double-click a .slpc container"),
+                    None,
+                    t("Nothing open - double-click a .slpc container"),
                 );
             }
         } else {
@@ -524,21 +542,29 @@ unsafe fn offer(hwnd: HWND) {
                 // The line itself is a statement: the document is open in the
                 // application it belongs in. What can be asked for is the
                 // rest of the container, and the item under it does that.
-                let label = match (listed.needs_a_person, listed.write_backs) {
-                    (true, _) => {
-                        format!("{}  -  left behind, needs a decision", listed.content_name)
+                let name = &listed.content_name;
+                let saved;
+                let what = match (listed.needs_a_person, listed.write_backs) {
+                    (true, _) => Some(t("left behind, needs a decision")),
+                    (false, Some(0)) => Some(t("open, nothing saved yet")),
+                    (false, Some(n)) => {
+                        saved = fill(
+                            tn("saved once", "saved {n} times", n),
+                            &[("n", &n.to_string())],
+                        );
+                        Some(saved.as_str())
                     }
-                    (false, Some(0u64)) => {
-                        format!("{}  -  open, nothing saved yet", listed.content_name)
-                    }
-                    (false, Some(1u64)) => format!("{}  -  saved once", listed.content_name),
-                    (false, Some(n)) => format!("{}  -  saved {n} times", listed.content_name),
-                    (false, None) => listed.content_name.clone(),
+                    (false, None) => None,
                 };
-                let text = wide(label);
-                let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, PCWSTR(text.as_ptr()));
-                let view = wide(format!("View flyleaf of {}", listed.content_name));
-                let _ = AppendMenuW(menu, MF_STRING, items::view(at), PCWSTR(view.as_ptr()));
+                match what {
+                    Some(what) => add(menu, None, &format!("{name}  -  {what}")),
+                    None => add(menu, None, name),
+                }
+                add(
+                    menu,
+                    Some(items::view(at)),
+                    &fill(t("View flyleaf of {name}"), &[("name", name)]),
+                );
             }
         }
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -549,7 +575,7 @@ unsafe fn offer(hwnd: HWND) {
         // warning, which is the opposite of what it describes: nothing is lost
         // either way, and a menu item that explains itself is one somebody has
         // to stop and read.
-        let _ = AppendMenuW(menu, MF_STRING, items::QUIT, w!("Quit"));
+        add(menu, Some(items::QUIT), t("Quit"));
 
         let mut at = POINT::default();
         let _ = GetCursorPos(&raw mut at);

@@ -41,6 +41,7 @@ use std::fs::File;
 
 use slpc::Destination;
 
+use crate::i18n::{fill, t};
 use crate::lock;
 use crate::session::Session;
 
@@ -84,23 +85,22 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Content(e) => write!(f, "the edited content file could not be read: {e}"),
-            Self::Container(e) => write!(f, "the container could not be opened: {e}"),
-            Self::ContainerChanged { recorded, found } => write!(
-                f,
-                "the container now holds {found} rather than {recorded}, so this is not the \
-                 container this session was opened against. Nothing was changed."
-            ),
-            Self::Busy => f.write_str("another program is writing to the container"),
-            Self::Repack(e) => write!(f, "the container could not be rebuilt: {e}"),
-            Self::WouldNotBeConformant(v) => write!(
-                f,
-                "the container this would have written is {v}. Nothing was changed."
-            ),
-            Self::Swap(e) => write!(
-                f,
-                "the rebuilt container could not replace the original: {e}"
-            ),
+            Self::Content(e) => f.write_str(&fill(t("the edited content file could not be read: {reason}"), &[("reason", &e.to_string())])),
+            Self::Container(e) => f.write_str(&fill(t("the container could not be opened: {reason}"), &[("reason", &e.to_string())])),
+            Self::ContainerChanged { recorded, found } => f.write_str(&fill(
+                t("the container now holds {found} rather than {recorded}, so this is not the container this session was opened against. Nothing was changed."),
+                &[("found", found), ("recorded", recorded)],
+            )),
+            Self::Busy => f.write_str(t("another program is writing to the container")),
+            Self::Repack(e) => f.write_str(&fill(t("the container could not be rebuilt: {reason}"), &[("reason", &e.to_string())])),
+            Self::WouldNotBeConformant(v) => f.write_str(&fill(
+                t("the container this would have written is {verdict}. Nothing was changed."),
+                &[("verdict", v)],
+            )),
+            Self::Swap(e) => f.write_str(&fill(
+                t("the rebuilt container could not replace the original: {reason}"),
+                &[("reason", &e.to_string())],
+            )),
         }
     }
 }

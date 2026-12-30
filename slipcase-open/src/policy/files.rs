@@ -32,6 +32,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::{DoubleClick, Error, Layer, Origin, Read, Source, Word};
+use crate::i18n::{fill, t};
 
 /// Policy layers, each read from a path.
 ///
@@ -174,16 +175,16 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
         let Some(item) = doc.get(key) else {
             return Ok(None);
         };
-        let array = item
-            .as_array()
-            .ok_or_else(|| bad(format!("`{key}` must be an array of strings")))?;
+        let not_strings = || {
+            bad(fill(
+                t("`{key}` must be an array of strings"),
+                &[("key", key)],
+            ))
+        };
+        let array = item.as_array().ok_or_else(not_strings)?;
         array
             .iter()
-            .map(|v| {
-                v.as_str()
-                    .map(ToOwned::to_owned)
-                    .ok_or_else(|| bad(format!("`{key}` must be an array of strings")))
-            })
+            .map(|v| v.as_str().map(ToOwned::to_owned).ok_or_else(not_strings))
             .collect::<std::result::Result<Vec<_>, _>>()
             .map(Some)
     };
@@ -192,7 +193,7 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
         doc.get(key)
             .map(|v| {
                 v.as_bool()
-                    .ok_or_else(|| bad(format!("`{key}` must be true or false")))
+                    .ok_or_else(|| bad(fill(t("`{key}` must be true or false"), &[("key", key)])))
             })
             .transpose()
     };

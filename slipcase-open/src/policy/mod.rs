@@ -24,6 +24,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crate::extension;
+use crate::i18n::{fill, t};
 
 pub mod files;
 #[cfg(windows)]
@@ -134,9 +135,13 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreadable { path, cause } => {
-                write!(f, "{} cannot be read: {cause}", path.display())
-            }
+            Self::Unreadable { path, cause } => f.write_str(&fill(
+                t("{file} cannot be read: {reason}"),
+                &[
+                    ("file", &path.display().to_string()),
+                    ("reason", &cause.to_string()),
+                ],
+            )),
             Self::Malformed { path, cause } => write!(f, "{}: {cause}", path.display()),
         }
     }
@@ -189,16 +194,16 @@ impl fmt::Display for Origin {
     }
 }
 
-/// A setting that is one of a few words, spelled the same in a settings file
+/// A setting that is one of two words, spelled the same in a settings file
 /// and in the registry.
 pub trait Word: Copy + 'static {
-    /// Every value, in the order a refusal names them.
-    const ALL: &'static [Self];
+    /// Both values, in the order a refusal names them.
+    const ALL: [Self; 2];
 
     /// How it is written.
     fn word(self) -> &'static str;
 
-    /// The value `said` names. A word that is none of them, or something that
+    /// The value `said` names. A word that is neither, or something that
     /// is not a word at all, is a mistake worth a sentence rather than a
     /// silent default.
     ///
@@ -207,18 +212,14 @@ pub trait Word: Copy + 'static {
     /// What it has to be instead.
     fn from_word(said: Option<&str>) -> std::result::Result<Self, String> {
         Self::ALL
-            .iter()
-            .copied()
+            .into_iter()
             .find(|value| said == Some(value.word()))
             .ok_or_else(|| {
-                let words: Vec<_> = Self::ALL
-                    .iter()
-                    .map(|v| format!("\"{}\"", v.word()))
-                    .collect();
-                format!(
-                    "must be {}, not {}",
-                    words.join(" or "),
-                    said.map_or_else(|| "that".to_owned(), |s| format!("\"{s}\"")),
+                let [one, other] = Self::ALL.map(Self::word);
+                let said = said.map_or_else(|| t("that").to_owned(), |s| format!("\"{s}\""));
+                fill(
+                    t("must be \"{one}\" or \"{other}\", not {said}"),
+                    &[("one", one), ("other", other), ("said", &said)],
                 )
             })
     }
@@ -252,7 +253,7 @@ pub enum Notify {
 }
 
 impl Word for Notify {
-    const ALL: &'static [Self] = &[Self::Everything, Self::Important];
+    const ALL: [Self; 2] = [Self::Everything, Self::Important];
 
     fn word(self) -> &'static str {
         match self {
@@ -273,7 +274,7 @@ pub enum DoubleClick {
 }
 
 impl Word for DoubleClick {
-    const ALL: &'static [Self] = &[Self::Content, Self::Flyleaf];
+    const ALL: [Self; 2] = [Self::Content, Self::Flyleaf];
 
     fn word(self) -> &'static str {
         match self {
@@ -294,7 +295,7 @@ pub enum Mode {
 }
 
 impl Word for Mode {
-    const ALL: &'static [Self] = &[Self::Replace, Self::Append];
+    const ALL: [Self; 2] = [Self::Replace, Self::Append];
 
     fn word(self) -> &'static str {
         match self {

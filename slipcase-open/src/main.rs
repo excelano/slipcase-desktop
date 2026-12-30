@@ -245,7 +245,11 @@ fn main() -> ExitCode {
 }
 
 fn could_not_show(e: &std::io::Error) -> Box<dyn std::error::Error> {
-    format!("the window could not be started: {e}").into()
+    fill(
+        t("the window could not be started: {reason}"),
+        &[("reason", &e.to_string())],
+    )
+    .into()
 }
 
 /// Whether a double-click on this container is for the window: because the
@@ -339,9 +343,12 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
             // limit fails both halves and reads as a mystery without it.
             return match hand_over(door, &request)? {
                 Some(response) => say(&response),
-                None => Err(format!(
-                    "could not reach the instance, and {} could not be bound: {why}",
-                    door.display()
+                None => Err(fill(
+                    t("could not reach the instance, and {door} could not be bound: {reason}"),
+                    &[
+                        ("door", &door.display().to_string()),
+                        ("reason", &why.to_string()),
+                    ],
                 )
                 .into()),
             };
@@ -541,7 +548,7 @@ fn sessions(root: &Path, door: &Path) -> Fallible {
 fn close(door: &Path, a: &Close) -> Fallible {
     match hand_over(door, &Request::Close(a.id.clone()))? {
         Some(response) => say(&response),
-        None => Err("no instance is running, so nothing is open to close".into()),
+        None => Err(t("no instance is running, so nothing is open to close").into()),
     }
 }
 
@@ -553,9 +560,9 @@ fn recover_one(root: &Path, door: &Path, a: &Recover) -> Fallible {
         None => {}
         Some(Response::Ok(held)) if held.is_empty() => {}
         Some(Response::Ok(_)) => {
-            return Err(format!(
-                "{} is open, not left behind. Use `slipcase-open close {}`.",
-                a.id, a.id
+            return Err(fill(
+                t("{id} is open, not left behind. Use `slipcase-open close {id}`."),
+                &[("id", &a.id)],
             )
             .into());
         }
@@ -612,15 +619,16 @@ fn report_policy(outside: &Outside<'_>) {
 fn notices(effective: &policy::Effective) -> Vec<Report> {
     let mut said = Vec::new();
     if effective.managed {
-        let mut report = Report::ordinary("Settings on this machine are administered.");
+        let mut report = Report::ordinary(t("Settings on this machine are administered."));
         if effective.configuration_suppressed {
-            report = report.and("Your own configuration is not being consulted.");
+            report = report.and(t("Your own configuration is not being consulted."));
         }
         said.push(report);
     }
     for entry in &effective.uncomparable_entries {
-        said.push(Report::ordinary(format!(
-            "Ignored: `{entry}` in a policy list cannot match any content file."
+        said.push(Report::ordinary(fill(
+            t("Ignored: `{entry}` in a policy list cannot match any content file."),
+            &[("entry", entry)],
         )));
     }
     said

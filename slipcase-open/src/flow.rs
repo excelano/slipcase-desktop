@@ -19,6 +19,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::i18n::{fill, t};
 use crate::outside::Outside;
 use crate::policy::{self, Decision};
 use crate::session::{self, Session};
@@ -58,26 +59,21 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Container(e) => write!(f, "{e}"),
-            Self::Misrepresented(what) => write!(
-                f,
-                "the content file is {}, not the document its name claims, so it was not opened",
-                what.describes()
-            ),
+            Self::Misrepresented(what) => f.write_str(&fill(
+                t("the content file is {what}, not the document its name claims, so it was not opened"),
+                &[("what", what.describes())],
+            )),
             Self::Refused(d) => match d {
-                Decision::Denied { key } => write!(f, "{key} is on the deny list"),
-                Decision::NotPermitted { key } => write!(f, "{key} is not in the allowed set"),
-                Decision::NoUsableExtension => write!(
-                    f,
-                    "the content file has no usable extension, so the desktop would ask which \
-                     application to run it with"
-                ),
+                Decision::Denied { key } => {f.write_str(&fill(t("{key} is on the deny list"), &[("key", key)]))},
+                Decision::NotPermitted { key } => {f.write_str(&fill(t("{key} is not in the allowed set"), &[("key", key)]))},
+                Decision::NoUsableExtension => f.write_str(t("the content file has no usable extension, so the desktop would ask which application to run it with")),
                 Decision::Open { .. } => write!(f, "permitted"),
             },
-            Self::Policy(e) => write!(f, "policy could not be read: {e}"),
-            Self::Session(e) => write!(f, "the session could not be started: {e}"),
+            Self::Policy(e) => f.write_str(&fill(t("policy could not be read: {reason}"), &[("reason", &e.to_string())])),
+            Self::Session(e) => f.write_str(&fill(t("the session could not be started: {reason}"), &[("reason", &e.to_string())])),
             Self::Extract(e) => write!(f, "{e}"),
-            Self::Launch(e) => write!(f, "the content file could not be opened: {e}"),
-            Self::Watch(e) => write!(f, "the content directory could not be watched: {e}"),
+            Self::Launch(e) => f.write_str(&fill(t("the content file could not be opened: {reason}"), &[("reason", &e.to_string())])),
+            Self::Watch(e) => f.write_str(&fill(t("the content directory could not be watched: {reason}"), &[("reason", &e.to_string())])),
         }
     }
 }

@@ -32,6 +32,7 @@ use std::path::Path;
 use slpc::provenance::Mark;
 use slpc::{Container, Destination};
 
+use crate::i18n::{fill, t};
 use crate::session::Session;
 
 /// Why a content file did not reach the session directory.
@@ -65,23 +66,29 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreadable(e) => write!(f, "the content file cannot be read: {e}"),
-            Self::Write(e) => write!(f, "the content file could not be written: {e}"),
+            Self::Unreadable(e) => f.write_str(&fill(
+                t("the content file cannot be read: {reason}"),
+                &[("reason", &e.to_string())],
+            )),
+            Self::Write(e) => f.write_str(&fill(
+                t("the content file could not be written: {reason}"),
+                &[("reason", &e.to_string())],
+            )),
             Self::Unmarked {
                 cause,
                 content_removed,
-            } => write!(
-                f,
-                "where the container came from could not be carried onto its content file: \
-                 {cause}\n\
-                 The content file {}, because opening it would not raise the warning the \
-                 container would have.",
-                if *content_removed {
-                    "has been removed"
+            } => {
+                let carried = fill(
+                    t("where the container came from could not be carried onto its content file: {reason}"),
+                    &[("reason", &cause.to_string())],
+                );
+                let left = if *content_removed {
+                    t("The content file has been removed, because opening it would not raise the warning the container would have.")
                 } else {
-                    "could not be removed either and is ungated"
-                }
-            ),
+                    t("The content file could not be removed either, and opening it will not raise the warning the container would have.")
+                };
+                write!(f, "{carried}\n{left}")
+            }
         }
     }
 }

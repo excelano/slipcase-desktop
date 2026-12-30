@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-30 15:11-0600\n"
+"POT-Creation-Date: 2026-12-30 15:15-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: none\n"
@@ -15,37 +15,201 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/main.rs:433
+#: src/content.rs:48
+msgid "a Windows executable"
+msgstr "[ä Wíñdöwš éxécütäblé ·········]"
+
+#: src/content.rs:49
+msgid "a Linux executable"
+msgstr "[ä Líñüx éxécütäblé ········]"
+
+#: src/content.rs:50
+msgid "a macOS executable"
+msgstr "[ä mäcÖS éxécütäblé ········]"
+
+#: src/content.rs:51
+msgid "a script"
+msgstr "[ä šcrípt ····]"
+
+#: src/endpoint.rs:143 src/endpoint.rs:322
+msgid "another instance is listening"
+msgstr "[äñöthér íñštäñcé íš líštéñíñg ············]"
+
+#: src/extract.rs:70
+msgid "the content file cannot be read: {reason}"
+msgstr "[thé cöñtéñt fílé cäññöt bé réäd: {reason} ·················]"
+
+#: src/extract.rs:74
+msgid "the content file could not be written: {reason}"
+msgstr "[thé cöñtéñt fílé cöüld ñöt bé wríttéñ: {reason} ···················]"
+
+#: src/extract.rs:82
+msgid ""
+"where the container came from could not be carried onto its content file: "
+"{reason}"
+msgstr ""
+"[whéré thé cöñtäíñér cämé fröm cöüld ñöt bé cärríéd öñtö ítš cöñtéñt fílé: "
+"{reason} ·································]"
+
+#: src/extract.rs:86
+msgid ""
+"The content file has been removed, because opening it would not raise the "
+"warning the container would have."
+msgstr ""
+"[Thé cöñtéñt fílé häš bééñ rémövéd, bécäüšé öpéñíñg ít wöüld ñöt räíšé thé "
+"wärñíñg thé cöñtäíñér wöüld hävé. "
+"···········································]"
+
+#: src/extract.rs:88
+msgid ""
+"The content file could not be removed either, and opening it will not raise "
+"the warning the container would have."
+msgstr ""
+"[Thé cöñtéñt fílé cöüld ñöt bé rémövéd éíthér, äñd öpéñíñg ít wíll ñöt räíšé "
+"thé wärñíñg thé cöñtäíñér wöüld hävé. "
+"··············································]"
+
+#: src/flow.rs:63
+msgid ""
+"the content file is {what}, not the document its name claims, so it was not "
+"opened"
+msgstr ""
+"[thé cöñtéñt fílé íš {what}, ñöt thé döcüméñt ítš ñämé cläímš, šö ít wäš ñöt "
+"öpéñéd ·································]"
+
+#: src/flow.rs:67
+msgid "{key} is on the deny list"
+msgstr "[{key} íš öñ thé déñy líšt ···········]"
+
+#: src/flow.rs:68
+msgid "{key} is not in the allowed set"
+msgstr "[{key} íš ñöt íñ thé ällöwéd šét ·············]"
+
+#: src/flow.rs:69
+msgid ""
+"the content file has no usable extension, so the desktop would ask which "
+"application to run it with"
+msgstr ""
+"[thé cöñtéñt fílé häš ñö üšäblé éxtéñšíöñ, šö thé déšktöp wöüld äšk whích "
+"äpplícätíöñ tö rüñ ít wíth ········································]"
+
+#: src/flow.rs:72
+msgid "policy could not be read: {reason}"
+msgstr "[pölícy cöüld ñöt bé réäd: {reason} ··············]"
+
+#: src/flow.rs:73
+msgid "the session could not be started: {reason}"
+msgstr "[thé šéššíöñ cöüld ñöt bé štärtéd: {reason} ·················]"
+
+#: src/flow.rs:75
+msgid "the content file could not be opened: {reason}"
+msgstr "[thé cöñtéñt fílé cöüld ñöt bé öpéñéd: {reason} ···················]"
+
+#: src/flow.rs:76
+msgid "the content directory could not be watched: {reason}"
+msgstr ""
+"[thé cöñtéñt díréctöry cöüld ñöt bé wätchéd: {reason} ·····················]"
+
+#: src/main.rs:249
+msgid "the window could not be started: {reason}"
+msgstr "[thé wíñdöw cöüld ñöt bé štärtéd: {reason} ·················]"
+
+#: src/main.rs:347
+msgid "could not reach the instance, and {door} could not be bound: {reason}"
+msgstr ""
+"[cöüld ñöt réäch thé íñštäñcé, äñd {door} cöüld ñöt bé böüñd: {reason} "
+"····························]"
+
+#: src/main.rs:440
 msgid "Watching. Interrupt to leave the sessions recoverable, or:"
 msgstr ""
 "[Wätchíñg. Îñtérrüpt tö léävé thé šéššíöñš récövéräblé, ör: "
 "························]"
 
-#: src/main.rs:505
+#: src/main.rs:512 src/resident.rs:554
 msgid "No sessions."
 msgstr "[Nö šéššíöñš. ·····]"
 
-#: src/main.rs:514
+#: src/main.rs:521
 msgid "from {container}"
 msgstr "[fröm {container} ·······]"
 
-#: src/main.rs:529
+#: src/main.rs:536
 msgid "goes back the next time a container is opened, or:"
 msgstr ""
 "[göéš bäck thé ñéxt tímé ä cöñtäíñér íš öpéñéd, ör: ·····················]"
 
-#: src/main.rs:569
+#: src/main.rs:551
+msgid "no instance is running, so nothing is open to close"
+msgstr ""
+"[ñö íñštäñcé íš rüññíñg, šö ñöthíñg íš öpéñ tö clöšé ·····················]"
+
+#: src/main.rs:564
+msgid "{id} is open, not left behind. Use `slipcase-open close {id}`."
+msgstr ""
+"[{id} íš öpéñ, ñöt léft béhíñd. Üšé `šlípcäšé-öpéñ clöšé {id}`. "
+"·························]"
+
+#: src/main.rs:576
 msgid "Discarded."
 msgstr "[Díšcärdéd. ·····]"
 
-#: src/main.rs:577
+#: src/main.rs:584
 msgid "Pass --write-back or --discard to act on it."
 msgstr "[Päšš --wríté-bäck ör --díšcärd tö äct öñ ít. ··················]"
 
-#: src/main.rs:584
+#: src/main.rs:591
 msgid "Written back to {container}."
 msgstr "[Wríttéñ bäck tö {container}. ············]"
+
+#: src/main.rs:622
+msgid "Settings on this machine are administered."
+msgstr "[Séttíñgš öñ thíš mächíñé äré ädmíñíštéréd. ·················]"
+
+#: src/main.rs:624
+msgid "Your own configuration is not being consulted."
+msgstr "[Yöür öwñ cöñfígürätíöñ íš ñöt béíñg cöñšültéd. ···················]"
+
+#: src/main.rs:630
+msgid "Ignored: `{entry}` in a policy list cannot match any content file."
+msgstr ""
+"[Îgñöréd: `{entry}` íñ ä pölícy líšt cäññöt mätch äñy cöñtéñt fílé. "
+"···························]"
+
+#: src/policy/files.rs:180
+msgid "`{key}` must be an array of strings"
+msgstr "[`{key}` müšt bé äñ ärräy öf štríñgš ···············]"
+
+#: src/policy/files.rs:196
+msgid "`{key}` must be true or false"
+msgstr "[`{key}` müšt bé trüé ör fälšé ············]"
+
+#: src/policy/mod.rs:139
+msgid "{file} cannot be read: {reason}"
+msgstr "[{file} cäññöt bé réäd: {reason} ·············]"
+
+#: src/policy/mod.rs:219
+msgid "that"
+msgstr "[thät ··]"
+
+#: src/policy/mod.rs:221
+msgid "must be \"{one}\" or \"{other}\", not {said}"
+msgstr "[müšt bé \"{one}\" ör \"{other}\", ñöt {said} ·················]"
+
+#: src/policy/registry.rs:234
+msgid "must be a REG_MULTI_SZ of extensions, one to a line"
+msgstr ""
+"[müšt bé ä RÉG_MÜLTÎ_SZ öf éxtéñšíöñš, öñé tö ä líñé ·····················]"
+
+#: src/policy/registry.rs:245
+msgid "must be a REG_DWORD of 0 or 1"
+msgstr "[müšt bé ä RÉG_DWÖRD öf 0 ör 1 ············]"
+
+#: src/policy/registry.rs:254
+msgid "must be a REG_SZ"
+msgstr "[müšt bé ä RÉG_SZ ·······]"
 
 #: src/present/mod.rs:304
 msgid "Write it back"
@@ -58,6 +222,50 @@ msgstr "[Díšcärd ít ·····]"
 #: src/present/mod.rs:306
 msgid "Show me"
 msgstr "[Shöw mé ···]"
+
+#: src/present/tray.rs:213
+msgid "nothing open"
+msgstr "[ñöthíñg öpéñ ·····]"
+
+#: src/present/tray.rs:216
+msgid "{n} content file open; saves go back into its container"
+msgid_plural "{n} content files open; saves go back into their containers"
+msgstr[0] ""
+"[{n} cöñtéñt fílé öpéñ; šävéš gö bäck íñtö ítš cöñtäíñér "
+"·······················]"
+msgstr[1] ""
+"[{n} cöñtéñt fíléš öpéñ; šävéš gö bäck íñtö théír cöñtäíñérš "
+"························]"
+
+#: src/present/tray.rs:509
+msgid "Needs a look - click one to clear it"
+msgstr "[Néédš ä löök - clíck öñé tö cléär ít ···············]"
+
+#: src/present/tray.rs:529
+msgid "Nothing open - double-click a .slpc container"
+msgstr "[Nöthíñg öpéñ - döüblé-clíck ä .šlpc cöñtäíñér ···················]"
+
+#: src/present/tray.rs:548
+msgid "left behind, needs a decision"
+msgstr "[léft béhíñd, ñéédš ä décíšíöñ ············]"
+
+#: src/present/tray.rs:549
+msgid "open, nothing saved yet"
+msgstr "[öpéñ, ñöthíñg šävéd yét ··········]"
+
+#: src/present/tray.rs:552
+msgid "saved once"
+msgid_plural "saved {n} times"
+msgstr[0] "[šävéd öñcé ·····]"
+msgstr[1] "[šävéd {n} tíméš ·······]"
+
+#: src/present/tray.rs:566
+msgid "View flyleaf of {name}"
+msgstr "[Víéw flyléäf öf {name} ·········]"
+
+#: src/present/tray.rs:578
+msgid "Quit"
+msgstr "[Qüít ··]"
 
 #: src/recover.rs:119
 msgid "nothing was extracted"
@@ -97,7 +305,7 @@ msgstr "[cäññöt bé réäd: {reason} ··········]"
 msgid "{name} was recovered and written back."
 msgstr "[{name} wäš récövéréd äñd wríttéñ bäck. ················]"
 
-#: src/resident.rs:205 src/resident.rs:702
+#: src/resident.rs:205 src/resident.rs:720
 msgid "Into {container}."
 msgstr "[Îñtö {container}. ·······]"
 
@@ -107,123 +315,251 @@ msgstr ""
 "[Ît häd bééñ édítéd äftér thé šéššíöñ höldíñg ít štöppéd. "
 "·······················]"
 
-#: src/resident.rs:314
+#: src/resident.rs:226
+msgid "{name} - an edit is not in its container"
+msgstr "[{name} - äñ édít íš ñöt íñ ítš cöñtäíñér ·················]"
+
+#: src/resident.rs:317
 msgid "{name}: opened again."
 msgstr "[{name}: öpéñéd ägäíñ. ·········]"
 
-#: src/resident.rs:322
+#: src/resident.rs:325
 msgid "could not bring it forward: {reason}"
 msgstr "[cöüld ñöt bríñg ít förwärd: {reason} ···············]"
 
-#: src/resident.rs:361
+#: src/resident.rs:342
+msgid ""
+"a session on this container was left behind, and what to do with it comes "
+"first"
+msgstr ""
+"[ä šéššíöñ öñ thíš cöñtäíñér wäš léft béhíñd, äñd whät tö dö wíth ít cöméš "
+"fíršt ································]"
+
+#: src/resident.rs:362
 msgid "{name} was not opened."
 msgstr "[{name} wäš ñöt öpéñéd. ·········]"
 
-#: src/resident.rs:366
+#: src/resident.rs:364
+msgid "Its content file is {what}, not a document."
+msgstr "[Îtš cöñtéñt fílé íš {what}, ñöt ä döcüméñt. ··················]"
+
+#: src/resident.rs:367
 msgid "That is the shape of a phishing attachment."
 msgstr "[Thät íš thé šhäpé öf ä phíšhíñg ättächméñt. ··················]"
 
-#: src/resident.rs:367
+#: src/resident.rs:368
 msgid "Nothing was extracted and nothing was run."
 msgstr "[Nöthíñg wäš éxträctéd äñd ñöthíñg wäš rüñ. ·················]"
 
-#: src/resident.rs:396
+#: src/resident.rs:374
+msgid "{name} - is {what}, not a document"
+msgstr "[{name} - íš {what}, ñöt ä döcüméñt ··············]"
+
+#: src/resident.rs:394
+msgid "{name} - did not open: {reason}"
+msgstr "[{name} - díd ñöt öpéñ: {reason} ·············]"
+
+#: src/resident.rs:403
 msgid "{name} is open."
 msgstr "[{name} íš öpéñ. ·······]"
 
-#: src/resident.rs:397
+#: src/resident.rs:404
 msgid "Session {id}"
 msgstr "[Séššíöñ {id} ·····]"
 
-#: src/resident.rs:399
+#: src/resident.rs:406
 msgid "It came from somewhere else, and the copy says so."
 msgstr ""
 "[Ît cämé fröm šöméwhéré élšé, äñd thé cöpy šäyš šö. ·····················]"
 
-#: src/resident.rs:448
+#: src/resident.rs:413
+msgid "the session could not be tracked: {reason}"
+msgstr "[thé šéššíöñ cöüld ñöt bé träckéd: {reason} ·················]"
+
+#: src/resident.rs:458
 msgid "{name} was left behind."
 msgstr "[{name} wäš léft béhíñd. ··········]"
 
-#: src/resident.rs:453
+#: src/resident.rs:463
 msgid "From {container}."
 msgstr "[Fröm {container}. ·······]"
 
-#: src/resident.rs:456
+#: src/resident.rs:466
 msgid "It will open once you have decided."
 msgstr "[Ît wíll öpéñ öñcé yöü hävé décídéd. ···············]"
 
-#: src/resident.rs:482
+#: src/resident.rs:492
 msgid "It is {state}."
 msgstr "[Ît íš {state}. ······]"
 
-#: src/resident.rs:608
+#: src/resident.rs:516
+msgid "open, {n} write-back"
+msgid_plural "open, {n} write-backs"
+msgstr[0] "[öpéñ, {n} wríté-bäck ·········]"
+msgstr[1] "[öpéñ, {n} wríté-bäckš ·········]"
+
+#: src/resident.rs:522
+msgid "closed, waiting for the application to finish"
+msgstr "[clöšéd, wäítíñg för thé äpplícätíöñ tö fíñíšh ···················]"
+
+#: src/resident.rs:527
+msgid "{state}, waiting for you"
+msgstr "[{state}, wäítíñg för yöü ··········]"
+
+#: src/resident.rs:575
+msgid "no open session {id}"
+msgstr "[ñö öpéñ šéššíöñ {id} ·········]"
+
+#: src/resident.rs:578
+msgid "Session closed."
+msgstr "[Séššíöñ clöšéd. ·······]"
+
+#: src/resident.rs:585
+msgid "Session closed, and the application still has the content file open."
+msgstr ""
+"[Séššíöñ clöšéd, äñd thé äpplícätíöñ štíll häš thé cöñtéñt fílé öpéñ. "
+"····························]"
+
+#: src/resident.rs:587
+msgid "It is being watched until the application finishes."
+msgstr ""
+"[Ît íš béíñg wätchéd üñtíl thé äpplícätíöñ fíñíšhéš. ·····················]"
+
+#: src/resident.rs:623
 msgid "{name} written back."
 msgstr "[{name} wríttéñ bäck. ·········]"
 
-#: src/resident.rs:611
+#: src/resident.rs:626
 msgid "Saves from here on are written back quietly."
 msgstr "[Sävéš fröm héré öñ äré wríttéñ bäck qüíétly. ··················]"
 
-#: src/resident.rs:698
+#: src/resident.rs:672
+msgid "{name} - a save did not reach its container"
+msgstr "[{name} - ä šävé díd ñöt réäch ítš cöñtäíñér ··················]"
+
+#: src/resident.rs:716
 msgid "{name} was saved after you closed the session."
 msgstr "[{name} wäš šävéd äftér yöü clöšéd thé šéššíöñ. ···················]"
 
-#: src/resident.rs:727
+#: src/resident.rs:745
 msgid "{name} has already been dealt with."
 msgstr "[{name} häš älréädy bééñ déält wíth. ···············]"
 
-#: src/resident.rs:744
+#: src/resident.rs:762
 msgid "{name} is still waiting."
 msgstr "[{name} íš štíll wäítíñg. ··········]"
 
-#: src/resident.rs:748
+#: src/resident.rs:766
 msgid "The content file is in {folder}"
 msgstr "[Thé cöñtéñt fílé íš íñ {folder} ·············]"
 
-#: src/resident.rs:754
+#: src/resident.rs:772
 msgid "{folder} could not be shown: {reason}"
 msgstr "[{folder} cöüld ñöt bé šhöwñ: {reason} ···············]"
 
-#: src/resident.rs:773
+#: src/resident.rs:791
 msgid "{name} written back to {container}."
 msgstr "[{name} wríttéñ bäck tö {container}. ···············]"
 
-#: src/resident.rs:798
+#: src/resident.rs:816
 msgid "{name} discarded."
 msgstr "[{name} díšcärdéd. ·······]"
 
-#: src/resident.rs:809
+#: src/resident.rs:827
 msgid "{name} did not open: {reason}"
 msgstr "[{name} díd ñöt öpéñ: {reason} ············]"
 
-#: src/resident.rs:834
+#: src/resident.rs:852
 msgid "{name} is still undecided."
 msgstr "[{name} íš štíll üñdécídéd. ···········]"
 
-#: src/resident.rs:855
+#: src/resident.rs:873
 msgid "a session did not close: {reason}"
 msgstr "[ä šéššíöñ díd ñöt clöšé: {reason} ··············]"
 
-#: src/resident.rs:868
+#: src/resident.rs:886
 msgid "{name} was closed while its application was still working."
 msgstr ""
 "[{name} wäš clöšéd whílé ítš äpplícätíöñ wäš štíll wörkíñg. "
 "························]"
 
-#: src/resident.rs:871
+#: src/resident.rs:889
 msgid "It is left for recovery: run `slipcase-open sessions`."
 msgstr ""
 "[Ît íš léft för récövéry: rüñ `šlípcäšé-öpéñ šéššíöñš`. "
 "······················]"
 
-#: src/resident.rs:906
+#: src/resident.rs:924
 msgid "{name} could not be written back."
 msgstr "[{name} cöüld ñöt bé wríttéñ bäck. ··············]"
 
-#: src/resident.rs:933
+#: src/resident.rs:951
 msgid "Not opened."
 msgstr "[Nöt öpéñéd. ·····]"
 
-#: src/resident.rs:1053
+#: src/resident.rs:1071
 msgid "The window could not be started."
 msgstr "[Thé wíñdöw cöüld ñöt bé štärtéd. ·············]"
+
+#: src/session.rs:232
+msgid "no per-user state directory: set XDG_STATE_HOME, HOME, or LOCALAPPDATA"
+msgstr ""
+"[ñö pér-üšér štäté díréctöry: šét XDG_STÅTÉ_HÖMÉ, HÖMÉ, ör LÖCÅLÅPPDÅTÅ "
+"·····························]"
+
+#: src/session.rs:380
+msgid "{n} session directories already exist for this second"
+msgstr ""
+"[{n} šéššíöñ díréctöríéš älréädy éxíšt för thíš šécöñd "
+"······················]"
+
+#: src/session.rs:448
+msgid "no session {id}"
+msgstr "[ñö šéššíöñ {id} ·······]"
+
+#: src/session.rs:498
+msgid "container path is not Unicode: {container}"
+msgstr "[cöñtäíñér päth íš ñöt Üñícödé: {container} ·················]"
+
+#: src/session.rs:524
+msgid "{file}: no string `{key}`"
+msgstr "[{file}: ñö štríñg `{key}` ···········]"
+
+#: src/writeback.rs:88
+msgid "the edited content file could not be read: {reason}"
+msgstr ""
+"[thé édítéd cöñtéñt fílé cöüld ñöt bé réäd: {reason} ·····················]"
+
+#: src/writeback.rs:89
+msgid "the container could not be opened: {reason}"
+msgstr "[thé cöñtäíñér cöüld ñöt bé öpéñéd: {reason} ··················]"
+
+#: src/writeback.rs:91
+msgid ""
+"the container now holds {found} rather than {recorded}, so this is not the "
+"container this session was opened against. Nothing was changed."
+msgstr ""
+"[thé cöñtäíñér ñöw höldš {found} räthér thäñ {recorded}, šö thíš íš ñöt thé "
+"cöñtäíñér thíš šéššíöñ wäš öpéñéd ägäíñšt. Nöthíñg wäš chäñgéd. "
+"························································]"
+
+#: src/writeback.rs:94
+msgid "another program is writing to the container"
+msgstr "[äñöthér prögräm íš wrítíñg tö thé cöñtäíñér ··················]"
+
+#: src/writeback.rs:95
+msgid "the container could not be rebuilt: {reason}"
+msgstr "[thé cöñtäíñér cöüld ñöt bé rébüílt: {reason} ··················]"
+
+#: src/writeback.rs:97
+msgid ""
+"the container this would have written is {verdict}. Nothing was changed."
+msgstr ""
+"[thé cöñtäíñér thíš wöüld hävé wríttéñ íš {verdict}. Nöthíñg wäš chäñgéd. "
+"·····························]"
+
+#: src/writeback.rs:101
+msgid "the rebuilt container could not replace the original: {reason}"
+msgstr ""
+"[thé rébüílt cöñtäíñér cöüld ñöt répläcé thé örígíñäl: {reason} "
+"·························]"

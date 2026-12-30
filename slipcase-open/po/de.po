@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-open\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-30 15:11-0600\n"
+"POT-Creation-Date: 2026-12-30 15:13-0600\n"
 "PO-Revision-Date: 2026-09-09 13:31-0500\n"
 "Last-Translator: David M. Anderson <david.anderson@excelano.com>\n"
 "Language-Team: German\n"
@@ -17,35 +17,195 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/main.rs:433
+#: src/content.rs:48
+msgid "a Windows executable"
+msgstr "eine ausführbare Windows-Datei"
+
+#: src/content.rs:49
+msgid "a Linux executable"
+msgstr "eine ausführbare Linux-Datei"
+
+#: src/content.rs:50
+msgid "a macOS executable"
+msgstr "eine ausführbare macOS-Datei"
+
+#: src/content.rs:51
+msgid "a script"
+msgstr "ein Skript"
+
+#: src/endpoint.rs:143 src/endpoint.rs:322
+msgid "another instance is listening"
+msgstr "eine andere Instanz nimmt bereits Anfragen entgegen"
+
+#: src/extract.rs:70
+msgid "the content file cannot be read: {reason}"
+msgstr "die Inhaltsdatei kann nicht gelesen werden: {reason}"
+
+#: src/extract.rs:74
+msgid "the content file could not be written: {reason}"
+msgstr "die Inhaltsdatei konnte nicht geschrieben werden: {reason}"
+
+#: src/extract.rs:82
+msgid ""
+"where the container came from could not be carried onto its content file: "
+"{reason}"
+msgstr ""
+"die Herkunft des Containers konnte nicht auf seine Inhaltsdatei übertragen "
+"werden: {reason}"
+
+#: src/extract.rs:86
+msgid ""
+"The content file has been removed, because opening it would not raise the "
+"warning the container would have."
+msgstr ""
+"Die Inhaltsdatei wurde entfernt, weil beim Öffnen die Warnung ausbliebe, die "
+"der Container ausgelöst hätte."
+
+#: src/extract.rs:88
+msgid ""
+"The content file could not be removed either, and opening it will not raise "
+"the warning the container would have."
+msgstr ""
+"Auch die Inhaltsdatei konnte nicht entfernt werden, und beim Öffnen bleibt "
+"die Warnung aus, die der Container ausgelöst hätte."
+
+#: src/flow.rs:63
+msgid ""
+"the content file is {what}, not the document its name claims, so it was not "
+"opened"
+msgstr ""
+"die Inhaltsdatei ist {what} und nicht das Dokument, das ihr Name verspricht, "
+"daher wurde sie nicht geöffnet"
+
+#: src/flow.rs:67
+msgid "{key} is on the deny list"
+msgstr "{key} steht auf der Sperrliste"
+
+#: src/flow.rs:68
+msgid "{key} is not in the allowed set"
+msgstr "{key} gehört nicht zu den erlaubten Dateitypen"
+
+#: src/flow.rs:69
+msgid ""
+"the content file has no usable extension, so the desktop would ask which "
+"application to run it with"
+msgstr ""
+"die Inhaltsdatei hat keine brauchbare Endung, daher würde das System fragen, "
+"mit welcher Anwendung sie geöffnet werden soll"
+
+#: src/flow.rs:72
+msgid "policy could not be read: {reason}"
+msgstr "die Richtlinie konnte nicht gelesen werden: {reason}"
+
+#: src/flow.rs:73
+msgid "the session could not be started: {reason}"
+msgstr "die Sitzung konnte nicht gestartet werden: {reason}"
+
+#: src/flow.rs:75
+msgid "the content file could not be opened: {reason}"
+msgstr "die Inhaltsdatei konnte nicht geöffnet werden: {reason}"
+
+#: src/flow.rs:76
+msgid "the content directory could not be watched: {reason}"
+msgstr "das Inhaltsverzeichnis konnte nicht beobachtet werden: {reason}"
+
+#: src/main.rs:249
+msgid "the window could not be started: {reason}"
+msgstr "das Fenster konnte nicht gestartet werden: {reason}"
+
+#: src/main.rs:347
+msgid "could not reach the instance, and {door} could not be bound: {reason}"
+msgstr ""
+"die Instanz war nicht erreichbar, und {door} konnte nicht gebunden werden: "
+"{reason}"
+
+#: src/main.rs:440
 msgid "Watching. Interrupt to leave the sessions recoverable, or:"
 msgstr ""
 "Wird überwacht. Unterbrechen, um die Sitzungen wiederherstellbar zu lassen, "
 "oder:"
 
-#: src/main.rs:505
+#: src/main.rs:512 src/resident.rs:554
 msgid "No sessions."
 msgstr "Keine Sitzungen."
 
-#: src/main.rs:514
+#: src/main.rs:521
 msgid "from {container}"
 msgstr "aus {container}"
 
-#: src/main.rs:529
+#: src/main.rs:536
 msgid "goes back the next time a container is opened, or:"
 msgstr "geht zurück, wenn das nächste Mal ein Container geöffnet wird, oder:"
 
-#: src/main.rs:569
+#: src/main.rs:551
+msgid "no instance is running, so nothing is open to close"
+msgstr ""
+"es läuft keine Instanz, also ist nichts geöffnet, was geschlossen werden "
+"könnte"
+
+#: src/main.rs:564
+msgid "{id} is open, not left behind. Use `slipcase-open close {id}`."
+msgstr ""
+"{id} ist geöffnet und nicht zurückgelassen. Verwenden Sie `slipcase-open "
+"close {id}`."
+
+#: src/main.rs:576
 msgid "Discarded."
 msgstr "Verworfen."
 
-#: src/main.rs:577
+#: src/main.rs:584
 msgid "Pass --write-back or --discard to act on it."
 msgstr "--write-back oder --discard übergeben, um zu handeln."
 
-#: src/main.rs:584
+#: src/main.rs:591
 msgid "Written back to {container}."
 msgstr "Zurückgeschrieben nach {container}."
+
+#: src/main.rs:622
+msgid "Settings on this machine are administered."
+msgstr "Die Einstellungen auf diesem Rechner werden zentral verwaltet."
+
+#: src/main.rs:624
+msgid "Your own configuration is not being consulted."
+msgstr "Ihre eigene Konfiguration wird nicht berücksichtigt."
+
+#: src/main.rs:630
+msgid "Ignored: `{entry}` in a policy list cannot match any content file."
+msgstr ""
+"Ignoriert: `{entry}` in einer Richtlinienliste kann auf keine Inhaltsdatei "
+"zutreffen."
+
+#: src/policy/files.rs:180
+msgid "`{key}` must be an array of strings"
+msgstr "`{key}` muss ein Array von Zeichenketten sein"
+
+#: src/policy/files.rs:196
+msgid "`{key}` must be true or false"
+msgstr "`{key}` muss true oder false sein"
+
+#: src/policy/mod.rs:139
+msgid "{file} cannot be read: {reason}"
+msgstr "{file} kann nicht gelesen werden: {reason}"
+
+#: src/policy/mod.rs:219
+msgid "that"
+msgstr "das"
+
+#: src/policy/mod.rs:221
+msgid "must be \"{one}\" or \"{other}\", not {said}"
+msgstr "muss \"{one}\" oder \"{other}\" sein, nicht {said}"
+
+#: src/policy/registry.rs:234
+msgid "must be a REG_MULTI_SZ of extensions, one to a line"
+msgstr "muss ein REG_MULTI_SZ mit Dateiendungen sein, eine pro Zeile"
+
+#: src/policy/registry.rs:245
+msgid "must be a REG_DWORD of 0 or 1"
+msgstr "muss ein REG_DWORD mit dem Wert 0 oder 1 sein"
+
+#: src/policy/registry.rs:254
+msgid "must be a REG_SZ"
+msgstr "muss ein REG_SZ sein"
 
 #: src/present/mod.rs:304
 msgid "Write it back"
@@ -58,6 +218,46 @@ msgstr "Verwerfen"
 #: src/present/mod.rs:306
 msgid "Show me"
 msgstr "Zeig es mir"
+
+#: src/present/tray.rs:213
+msgid "nothing open"
+msgstr "nichts geöffnet"
+
+#: src/present/tray.rs:216
+msgid "{n} content file open; saves go back into its container"
+msgid_plural "{n} content files open; saves go back into their containers"
+msgstr[0] "{n} Inhaltsdatei geöffnet; Speicherungen gehen zurück in ihren Container"
+msgstr[1] "{n} Inhaltsdateien geöffnet; Speicherungen gehen zurück in ihre Container"
+
+#: src/present/tray.rs:509
+msgid "Needs a look - click one to clear it"
+msgstr "Bitte ansehen - zum Entfernen anklicken"
+
+#: src/present/tray.rs:529
+msgid "Nothing open - double-click a .slpc container"
+msgstr "Nichts geöffnet - auf einen .slpc-Container doppelklicken"
+
+#: src/present/tray.rs:548
+msgid "left behind, needs a decision"
+msgstr "zurückgelassen, wartet auf eine Entscheidung"
+
+#: src/present/tray.rs:549
+msgid "open, nothing saved yet"
+msgstr "geöffnet, noch nichts gespeichert"
+
+#: src/present/tray.rs:552
+msgid "saved once"
+msgid_plural "saved {n} times"
+msgstr[0] "einmal gespeichert"
+msgstr[1] "{n}-mal gespeichert"
+
+#: src/present/tray.rs:566
+msgid "View flyleaf of {name}"
+msgstr "Flyleaf von {name} anzeigen"
+
+#: src/present/tray.rs:578
+msgid "Quit"
+msgstr "Beenden"
 
 #: src/recover.rs:119
 msgid "nothing was extracted"
@@ -94,7 +294,7 @@ msgstr "kann nicht gelesen werden: {reason}"
 msgid "{name} was recovered and written back."
 msgstr "{name} wurde wiederhergestellt und zurückgeschrieben."
 
-#: src/resident.rs:205 src/resident.rs:702
+#: src/resident.rs:205 src/resident.rs:720
 msgid "Into {container}."
 msgstr "In {container}."
 
@@ -102,119 +302,239 @@ msgstr "In {container}."
 msgid "It had been edited after the session holding it stopped."
 msgstr "Es wurde bearbeitet, nachdem die Sitzung, die es hielt, beendet war."
 
-#: src/resident.rs:314
+#: src/resident.rs:226
+msgid "{name} - an edit is not in its container"
+msgstr "{name} - eine Änderung ist nicht im Container"
+
+#: src/resident.rs:317
 msgid "{name}: opened again."
 msgstr "{name}: erneut geöffnet."
 
-#: src/resident.rs:322
+#: src/resident.rs:325
 msgid "could not bring it forward: {reason}"
 msgstr "konnte es nicht nach vorn holen: {reason}"
 
-#: src/resident.rs:361
+#: src/resident.rs:342
+msgid ""
+"a session on this container was left behind, and what to do with it comes "
+"first"
+msgstr ""
+"eine Sitzung zu diesem Container wurde zurückgelassen, und zuerst muss "
+"entschieden werden, was mit ihr geschieht"
+
+#: src/resident.rs:362
 msgid "{name} was not opened."
 msgstr "{name} wurde nicht geöffnet."
 
-#: src/resident.rs:366
+#: src/resident.rs:364
+msgid "Its content file is {what}, not a document."
+msgstr "Seine Inhaltsdatei ist {what}, kein Dokument."
+
+#: src/resident.rs:367
 msgid "That is the shape of a phishing attachment."
 msgstr "Das ist die Form eines Phishing-Anhangs."
 
-#: src/resident.rs:367
+#: src/resident.rs:368
 msgid "Nothing was extracted and nothing was run."
 msgstr "Es wurde nichts entpackt und nichts ausgeführt."
 
-#: src/resident.rs:396
+#: src/resident.rs:374
+msgid "{name} - is {what}, not a document"
+msgstr "{name} - ist {what}, kein Dokument"
+
+#: src/resident.rs:394
+msgid "{name} - did not open: {reason}"
+msgstr "{name} - wurde nicht geöffnet: {reason}"
+
+#: src/resident.rs:403
 msgid "{name} is open."
 msgstr "{name} ist geöffnet."
 
-#: src/resident.rs:397
+#: src/resident.rs:404
 msgid "Session {id}"
 msgstr "Sitzung {id}"
 
-#: src/resident.rs:399
+#: src/resident.rs:406
 msgid "It came from somewhere else, and the copy says so."
 msgstr "Es kam von anderswo, und die Kopie sagt das auch."
 
-#: src/resident.rs:448
+#: src/resident.rs:413
+msgid "the session could not be tracked: {reason}"
+msgstr "die Sitzung konnte nicht verfolgt werden: {reason}"
+
+#: src/resident.rs:458
 msgid "{name} was left behind."
 msgstr "{name} wurde zurückgelassen."
 
-#: src/resident.rs:453
+#: src/resident.rs:463
 msgid "From {container}."
 msgstr "Aus {container}."
 
-#: src/resident.rs:456
+#: src/resident.rs:466
 msgid "It will open once you have decided."
 msgstr "Es wird geöffnet, sobald Sie entschieden haben."
 
-#: src/resident.rs:482
+#: src/resident.rs:492
 msgid "It is {state}."
 msgstr "Es ist {state}."
 
-#: src/resident.rs:608
+#: src/resident.rs:516
+msgid "open, {n} write-back"
+msgid_plural "open, {n} write-backs"
+msgstr[0] "geöffnet, {n}-mal zurückgeschrieben"
+msgstr[1] "geöffnet, {n}-mal zurückgeschrieben"
+
+#: src/resident.rs:522
+msgid "closed, waiting for the application to finish"
+msgstr "geschlossen, wartet auf das Ende der Anwendung"
+
+#: src/resident.rs:527
+msgid "{state}, waiting for you"
+msgstr "{state}, wartet auf Sie"
+
+#: src/resident.rs:575
+msgid "no open session {id}"
+msgstr "keine offene Sitzung {id}"
+
+#: src/resident.rs:578
+msgid "Session closed."
+msgstr "Sitzung geschlossen."
+
+#: src/resident.rs:585
+msgid "Session closed, and the application still has the content file open."
+msgstr ""
+"Sitzung geschlossen, aber die Anwendung hat die Inhaltsdatei noch geöffnet."
+
+#: src/resident.rs:587
+msgid "It is being watched until the application finishes."
+msgstr "Die Datei wird beobachtet, bis die Anwendung fertig ist."
+
+#: src/resident.rs:623
 msgid "{name} written back."
 msgstr "{name} zurückgeschrieben."
 
-#: src/resident.rs:611
+#: src/resident.rs:626
 msgid "Saves from here on are written back quietly."
 msgstr "Weitere Speicherungen werden von nun an still zurückgeschrieben."
 
-#: src/resident.rs:698
+#: src/resident.rs:672
+msgid "{name} - a save did not reach its container"
+msgstr "{name} - eine Speicherung hat den Container nicht erreicht"
+
+#: src/resident.rs:716
 msgid "{name} was saved after you closed the session."
 msgstr "{name} wurde gespeichert, nachdem Sie die Sitzung geschlossen hatten."
 
-#: src/resident.rs:727
+#: src/resident.rs:745
 msgid "{name} has already been dealt with."
 msgstr "{name} wurde bereits erledigt."
 
-#: src/resident.rs:744
+#: src/resident.rs:762
 msgid "{name} is still waiting."
 msgstr "{name} wartet noch."
 
-#: src/resident.rs:748
+#: src/resident.rs:766
 msgid "The content file is in {folder}"
 msgstr "Die Inhaltsdatei liegt in {folder}"
 
-#: src/resident.rs:754
+#: src/resident.rs:772
 msgid "{folder} could not be shown: {reason}"
 msgstr "{folder} konnte nicht gezeigt werden: {reason}"
 
-#: src/resident.rs:773
+#: src/resident.rs:791
 msgid "{name} written back to {container}."
 msgstr "{name} zurückgeschrieben nach {container}."
 
-#: src/resident.rs:798
+#: src/resident.rs:816
 msgid "{name} discarded."
 msgstr "{name} verworfen."
 
-#: src/resident.rs:809
+#: src/resident.rs:827
 msgid "{name} did not open: {reason}"
 msgstr "{name} wurde nicht geöffnet: {reason}"
 
-#: src/resident.rs:834
+#: src/resident.rs:852
 msgid "{name} is still undecided."
 msgstr "{name} ist noch unentschieden."
 
-#: src/resident.rs:855
+#: src/resident.rs:873
 msgid "a session did not close: {reason}"
 msgstr "eine Sitzung wurde nicht geschlossen: {reason}"
 
-#: src/resident.rs:868
+#: src/resident.rs:886
 msgid "{name} was closed while its application was still working."
 msgstr "{name} wurde geschlossen, während seine Anwendung noch arbeitete."
 
-#: src/resident.rs:871
+#: src/resident.rs:889
 msgid "It is left for recovery: run `slipcase-open sessions`."
 msgstr ""
 "Es bleibt zur Wiederherstellung liegen: `slipcase-open sessions` ausführen."
 
-#: src/resident.rs:906
+#: src/resident.rs:924
 msgid "{name} could not be written back."
 msgstr "{name} konnte nicht zurückgeschrieben werden."
 
-#: src/resident.rs:933
+#: src/resident.rs:951
 msgid "Not opened."
 msgstr "Nicht geöffnet."
 
-#: src/resident.rs:1053
+#: src/resident.rs:1071
 msgid "The window could not be started."
 msgstr "Das Fenster konnte nicht gestartet werden."
+
+#: src/session.rs:232
+msgid "no per-user state directory: set XDG_STATE_HOME, HOME, or LOCALAPPDATA"
+msgstr ""
+"kein Statusverzeichnis für diesen Benutzer: XDG_STATE_HOME, HOME oder "
+"LOCALAPPDATA setzen"
+
+#: src/session.rs:380
+msgid "{n} session directories already exist for this second"
+msgstr "für diese Sekunde gibt es bereits {n} Sitzungsverzeichnisse"
+
+#: src/session.rs:448
+msgid "no session {id}"
+msgstr "keine Sitzung {id}"
+
+#: src/session.rs:498
+msgid "container path is not Unicode: {container}"
+msgstr "der Pfad des Containers ist kein Unicode: {container}"
+
+#: src/session.rs:524
+msgid "{file}: no string `{key}`"
+msgstr "{file}: keine Zeichenkette `{key}`"
+
+#: src/writeback.rs:88
+msgid "the edited content file could not be read: {reason}"
+msgstr "die bearbeitete Inhaltsdatei konnte nicht gelesen werden: {reason}"
+
+#: src/writeback.rs:89
+msgid "the container could not be opened: {reason}"
+msgstr "der Container konnte nicht geöffnet werden: {reason}"
+
+#: src/writeback.rs:91
+msgid ""
+"the container now holds {found} rather than {recorded}, so this is not the "
+"container this session was opened against. Nothing was changed."
+msgstr ""
+"der Container hält jetzt {found} statt {recorded}, also ist es nicht der "
+"Container, zu dem diese Sitzung geöffnet wurde. Es wurde nichts geändert."
+
+#: src/writeback.rs:94
+msgid "another program is writing to the container"
+msgstr "ein anderes Programm schreibt gerade in den Container"
+
+#: src/writeback.rs:95
+msgid "the container could not be rebuilt: {reason}"
+msgstr "der Container konnte nicht neu gebaut werden: {reason}"
+
+#: src/writeback.rs:97
+msgid ""
+"the container this would have written is {verdict}. Nothing was changed."
+msgstr ""
+"der Container, der geschrieben worden wäre, ist {verdict}. Es wurde nichts "
+"geändert."
+
+#: src/writeback.rs:101
+msgid "the rebuilt container could not replace the original: {reason}"
+msgstr "der neu gebaute Container konnte das Original nicht ersetzen: {reason}"

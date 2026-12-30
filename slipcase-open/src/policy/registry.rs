@@ -53,6 +53,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use super::{DoubleClick, Error, Layer, Origin, Read, Source, Word};
+use crate::i18n::t;
 
 /// The subtree an administrator writes to, under either hive.
 const POLICY_KEY: &str = r"SOFTWARE\Policies\Excelano\Slipcase\Open";
@@ -230,7 +231,7 @@ fn read(hive: Hive, subkey: &str) -> Read {
             .map_err(|_| {
                 bad(
                     name,
-                    "must be a REG_MULTI_SZ of extensions, one to a line".to_string(),
+                    t("must be a REG_MULTI_SZ of extensions, one to a line").to_owned(),
                 )
             })
     };
@@ -241,7 +242,7 @@ fn read(hive: Hive, subkey: &str) -> Read {
         }
         key.get_u32(name)
             .map(|v| Some(v != 0))
-            .map_err(|_| bad(name, "must be a REG_DWORD of 0 or 1".to_string()))
+            .map_err(|_| bad(name, t("must be a REG_DWORD of 0 or 1").to_owned()))
     };
 
     let word = |name: &str| -> std::result::Result<Option<String>, Error> {
@@ -250,7 +251,7 @@ fn read(hive: Hive, subkey: &str) -> Read {
         }
         key.get_string(name)
             .map(Some)
-            .map_err(|_| bad(name, "must be a REG_SZ".to_string()))
+            .map_err(|_| bad(name, t("must be a REG_SZ").to_owned()))
     };
 
     Ok(Some(Layer {

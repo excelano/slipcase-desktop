@@ -24,6 +24,8 @@
 //! OOXML from a bare archive, which is the problem that made the sniffing
 //! design collapse in the first place.
 
+use crate::i18n::t;
+
 /// What the bytes are, where they are something that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -43,10 +45,10 @@ impl Executable {
     #[must_use]
     pub fn describes(self) -> &'static str {
         match self {
-            Self::Pe => "a Windows executable",
-            Self::Elf => "a Linux executable",
-            Self::MachO => "a macOS executable",
-            Self::Script => "a script",
+            Self::Pe => t("a Windows executable"),
+            Self::Elf => t("a Linux executable"),
+            Self::MachO => t("a macOS executable"),
+            Self::Script => t("a script"),
         }
     }
 }

@@ -28,6 +28,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::i18n::{fill, t};
+
 /// The file inside a session directory that carries [`Record`].
 const RECORD: &str = "session.toml";
 
@@ -227,7 +229,7 @@ pub fn default_root() -> io::Result<PathBuf> {
     let base = platform_base().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::NotFound,
-            "no per-user state directory: set XDG_STATE_HOME, HOME, or LOCALAPPDATA",
+            t("no per-user state directory: set XDG_STATE_HOME, HOME, or LOCALAPPDATA"),
         )
     })?;
     Ok(base.join("slipcase-open").join("sessions"))
@@ -374,7 +376,10 @@ pub fn create(root: &Path, container: &Path, content_name: &str) -> io::Result<S
     let Some(dir) = made else {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            format!("{ATTEMPTS} session directories already exist for this second"),
+            fill(
+                t("{n} session directories already exist for this second"),
+                &[("n", &ATTEMPTS.to_string())],
+            ),
         ));
     };
     private(&dir)?;
@@ -440,7 +445,7 @@ pub fn find(root: &Path, id: &str) -> io::Result<Session> {
     if id.is_empty() || id.contains(['/', '\\']) || id == "." || id == ".." {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            format!("no session {id}"),
+            fill(t("no session {id}"), &[("id", id)]),
         ));
     }
     let dir = root.join(id);
@@ -489,9 +494,9 @@ fn write_record(dir: &Path, record: &Record) -> io::Result<()> {
     let container = record.container.to_str().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!(
-                "container path is not Unicode: {}",
-                record.container.display()
+            fill(
+                t("container path is not Unicode: {container}"),
+                &[("container", &record.container.display().to_string())],
             ),
         )
     })?;
@@ -515,7 +520,10 @@ fn read_record(dir: &Path) -> io::Result<Record> {
         doc.get(key).and_then(|v| v.as_str()).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("{RECORD}: no string `{key}`"),
+                fill(
+                    t("{file}: no string `{key}`"),
+                    &[("file", RECORD), ("key", key)],
+                ),
             )
         })
     };

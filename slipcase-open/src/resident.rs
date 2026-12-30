@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::flow::{self, Lingering, Opened};
-use crate::i18n::{fill, t};
+use crate::i18n::{fill, t, tn};
 use crate::ipc::{Request, Response, Voice};
 use crate::outside::Outside;
 use crate::present::{Answer, Choice, Chosen, Listed, Mood, Question, Report, Standing, Trouble};
@@ -222,7 +222,10 @@ impl Resident {
                 self.note(
                     Mood::AtRisk,
                     format!("recover:{}", session.id()),
-                    format!("{name} - an edit is not in its container"),
+                    fill(
+                        t("{name} - an edit is not in its container"),
+                        &[("name", &name)],
+                    ),
                 );
             }
         }
@@ -336,9 +339,7 @@ impl Resident {
                 return refuse(
                     voice,
                     outside,
-                    "a session on this container was left behind, and what to do with it \
-                     comes first"
-                        .to_string(),
+                    t("a session on this container was left behind, and what to do with it comes first").to_owned(),
                 )
             }
             Ok(false) => {}
@@ -359,9 +360,9 @@ impl Resident {
                 if let flow::Error::Misrepresented(what) = &e {
                     outside.channel.insist(
                         &Report::interrupt(fill(t("{name} was not opened."), &[("name", &named)]))
-                            .and(format!(
-                                "Its content file is {}, not a document.",
-                                what.describes()
+                            .and(fill(
+                                t("Its content file is {what}, not a document."),
+                                &[("what", what.describes())],
                             ))
                             .and(t("That is the shape of a phishing attachment."))
                             .and(t("Nothing was extracted and nothing was run.")),
@@ -369,7 +370,10 @@ impl Resident {
                     self.note(
                         Mood::Danger,
                         format!("content:{}", container.display()),
-                        format!("{named} - is {}, not a document", what.describes()),
+                        fill(
+                            t("{name} - is {what}, not a document"),
+                            &[("name", &named), ("what", what.describes())],
+                        ),
                     );
                     // `refuse` deliberately skipped: it would say "Not opened"
                     // through the same channel that has just been insisted at,
@@ -386,7 +390,10 @@ impl Resident {
                 self.note(
                     Mood::Look,
                     format!("open:{}", container.display()),
-                    format!("{named} - did not open: {e}"),
+                    fill(
+                        t("{name} - did not open: {reason}"),
+                        &[("name", &named), ("reason", &e.to_string())],
+                    ),
                 );
                 refuse(voice, outside, e.to_string())
             }
@@ -402,7 +409,10 @@ impl Resident {
                     return refuse(
                         voice,
                         outside,
-                        format!("the session could not be tracked: {e}"),
+                        fill(
+                            t("the session could not be tracked: {reason}"),
+                            &[("reason", &e.to_string())],
+                        ),
                     );
                 }
                 say(voice, outside, report)
@@ -502,17 +512,21 @@ impl Resident {
     pub(crate) fn listed(&self) -> Vec<Listed> {
         let open = self.sessions.iter().map(|o| {
             let s = o.session();
+            let n = s.record().write_backs;
+            let what = tn("open, {n} write-back", "open, {n} write-backs", n);
+            live(s, &fill(what, &[("n", &n.to_string())]))
+        });
+        let lingering = self.lingering.iter().map(|l| {
             live(
-                s,
-                &format!("open, {} write-back(s)", s.record().write_backs),
+                l.session(),
+                t("closed, waiting for the application to finish"),
             )
         });
-        let lingering = self
-            .lingering
-            .iter()
-            .map(|l| live(l.session(), "closed, waiting for the application to finish"));
         let pending = self.pending.iter().map(|p| {
-            let what = format!("{}, waiting for you", recover::state(&p.session));
+            let what = fill(
+                t("{state}, waiting for you"),
+                &[("state", &recover::state(&p.session).to_string())],
+            );
             left_behind(&p.session, &what, true)
         });
         let mut out: Vec<Listed> = open.chain(lingering).chain(pending).collect();
@@ -537,7 +551,7 @@ impl Resident {
             .map(|e| format!("{}  {}", e.id, e.label))
             .collect();
         if lines.is_empty() {
-            lines.push("No sessions.".into());
+            lines.push(t("No sessions.").into());
         }
         Response::Ok(lines)
     }
@@ -558,18 +572,19 @@ impl Resident {
             .find(|o| o.session().id() == id)
             .map(|o| o.session().record().container.clone());
         let Some(opened) = container.and_then(|c| self.sessions.remove(&c)) else {
-            return Response::Err(format!("no open session {id}"));
+            return Response::Err(fill(t("no open session {id}"), &[("id", id)]));
         };
         match opened.close() {
-            Ok(flow::Closed::Cleared) => Response::Ok(vec!["Session closed.".into()]),
+            Ok(flow::Closed::Cleared) => Response::Ok(vec![t("Session closed.").into()]),
             // DESIGN §6.2 and 8. The close is honoured; the directory is not
             // removed, and the watch stays on it so that the application's last
             // save is noticed when it happens rather than at the next launch.
             Ok(flow::Closed::LeftForRecovery(lingering)) => {
                 self.lingering.push(*lingering);
                 Response::Ok(vec![
-                    "Session closed, and the application still has the content file open.".into(),
-                    "It is being watched until the application finishes.".into(),
+                    t("Session closed, and the application still has the content file open.")
+                        .into(),
+                    t("It is being watched until the application finishes.").into(),
                 ])
             }
             Err(e) => Response::Err(e.to_string()),
@@ -653,7 +668,10 @@ impl Resident {
             self.note(
                 Mood::AtRisk,
                 format!("writeback:{id}"),
-                format!("{name} - a save did not reach its container"),
+                fill(
+                    t("{name} - a save did not reach its container"),
+                    &[("name", &name)],
+                ),
             );
         }
         // And it goes when a later save from the same session lands, without

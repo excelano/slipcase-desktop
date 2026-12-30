@@ -70,6 +70,7 @@ pub use unix::{bind, connect, Incoming, Listener, Stream};
 
 #[cfg(unix)]
 mod unix {
+    use crate::i18n::t;
     use std::io;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::Path;
@@ -139,7 +140,7 @@ mod unix {
                 if UnixStream::connect(at).is_ok() {
                     return Err(io::Error::new(
                         io::ErrorKind::AddrInUse,
-                        "another instance is listening",
+                        t("another instance is listening"),
                     ));
                 }
                 std::fs::remove_file(at)?;
@@ -212,6 +213,7 @@ mod pipe {
     };
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
+    use crate::i18n::t;
     use crate::win32::wide;
 
     /// What one instance holds in each direction. A request is a path and a verb
@@ -317,7 +319,7 @@ mod pipe {
         let security = wide(descriptor()?);
         let first = instance(&name, &security, true).map_err(|why| {
             if is_error(&why, ERROR_ACCESS_DENIED) {
-                io::Error::new(io::ErrorKind::AddrInUse, "another instance is listening")
+                io::Error::new(io::ErrorKind::AddrInUse, t("another instance is listening"))
             } else {
                 why
             }
