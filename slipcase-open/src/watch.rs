@@ -39,10 +39,8 @@ pub enum Change {
     /// The content file itself was written, replaced, or removed. The
     /// write-back trigger.
     Content,
-    /// Something the target application made appeared beside it.
-    SiblingAppeared,
-    /// Something it had made went away.
-    SiblingWentAway,
+    /// Something else in the directory, which is the application working.
+    Sibling,
 }
 
 /// What an event in the content directory means, given the content file's name.
@@ -55,65 +53,41 @@ pub enum Change {
 /// sibling and the content file, and both are worth reporting — the first says
 /// the application is working, the second is the save.
 #[must_use]
-pub fn classify(content_name: &str, paths: &[&Path], kind: EventKind) -> Vec<Change> {
-    paths
-        .iter()
-        .map(|p| {
-            let is_content = p.file_name().is_some_and(|n| n == content_name);
-            match (is_content, kind) {
-                (true, _) => Change::Content,
-                (false, EventKind::Gone) => Change::SiblingWentAway,
-                (false, _) => Change::SiblingAppeared,
-            }
-        })
-        .collect()
-}
-
-/// The shape of an event, reduced to what the rule above needs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EventKind {
-    /// Created, written, or renamed into place.
-    Touched,
-    /// Removed, or renamed away.
-    Gone,
-}
-
-impl EventKind {
-    /// Reduce one of `notify`'s events, or discard it.
-    ///
-    /// **Reading a file is not changing it.** A plain read of the watched
-    /// content file emits `Access(Open(Any))` on Linux — measured on
-    /// 2026-08-30 — and treating that as a save makes every reader of the
-    /// content file a source of spurious write-backs. Anything that reads it
-    /// counts: the write-back itself opens the content file, and so does
-    /// `recover::state`, which is called once per session by `sessions`.
-    /// Running `sessions` in a loop beside an open session produced a repack
-    /// per poll before this arm existed.
-    ///
-    /// The repacks are invisible from outside, which is why this is a rule and
-    /// a test rather than something anyone would notice: each one writes the
-    /// same bytes, so the container stays right and only the work is wrong.
-    ///
-    /// The exception is a close after writing, which is the one access event
-    /// that means a save finished. Linux reports it and the other platforms do
-    /// not, so it is a signal to take where it is offered rather than one to
-    /// depend on.
-    ///
-    /// `Any` and `Other` stay a touch. An unrecognised event in this directory
-    /// is still something happening in it, and the cost of treating one as a
-    /// save is a repack that writes what is already there.
-    fn of(kind: notify::EventKind) -> Option<Self> {
-        use notify::event::{AccessKind, AccessMode, ModifyKind, RenameMode};
-        match kind {
-            // A removal, and the half of a rename that names where the file
-            // was. The other half names where it went, which is a touch.
-            notify::EventKind::Remove(_)
-            | notify::EventKind::Modify(ModifyKind::Name(RenameMode::From)) => Some(Self::Gone),
-            notify::EventKind::Access(AccessKind::Close(AccessMode::Write)) => Some(Self::Touched),
-            notify::EventKind::Access(_) => None,
-            _ => Some(Self::Touched),
-        }
+pub fn classify(content_name: &str, path: &Path) -> Change {
+    if path.file_name().is_some_and(|n| n == content_name) {
+        Change::Content
+    } else {
+        Change::Sibling
     }
+}
+
+/// Whether one of `notify`'s events changed anything.
+///
+/// **Reading a file is not changing it.** A plain read of the watched
+/// content file emits `Access(Open(Any))` on Linux — measured on
+/// 2026-08-30 — and treating that as a save makes every reader of the
+/// content file a source of spurious write-backs. Anything that reads it
+/// counts: the write-back itself opens the content file, and so does
+/// `recover::state`, which is called once per session by `sessions`.
+/// Running `sessions` in a loop beside an open session produced a repack
+/// per poll before this arm existed.
+///
+/// The repacks are invisible from outside, which is why this is a rule and
+/// a test rather than something anyone would notice: each one writes the
+/// same bytes, so the container stays right and only the work is wrong.
+///
+/// The exception is a close after writing, which is the one access event
+/// that means a save finished. Linux reports it and the other platforms do
+/// not, so it is a signal to take where it is offered rather than one to
+/// depend on.
+///
+/// `Any` and `Other` stay a touch. An unrecognised event in this directory
+/// is still something happening in it, and the cost of treating one as a
+/// save is a repack that writes what is already there.
+fn is_a_change(kind: notify::EventKind) -> bool {
+    use notify::event::{AccessKind, AccessMode};
+    !matches!(kind, notify::EventKind::Access(_))
+        || kind == notify::EventKind::Access(AccessKind::Close(AccessMode::Write))
 }
 
 /// A watch on one content directory.
@@ -163,11 +137,11 @@ impl Watch {
                 // misses.
                 return;
             };
-            let Some(kind) = EventKind::of(event.kind) else {
+            if !is_a_change(event.kind) {
                 return;
-            };
-            let paths: Vec<&Path> = event.paths.iter().map(AsRef::as_ref).collect();
-            for change in classify(&content_name, &paths, kind) {
+            }
+            for path in &event.paths {
+                let change = classify(&content_name, path);
                 // A closed receiver means the session is gone and there is
                 // nobody to tell.
                 if tx.send(change).is_err() {
@@ -278,92 +252,25 @@ impl Drop for Watch {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify, siblings_present, Change, EventKind, Watch};
-    use std::path::{Path, PathBuf};
+    use super::{classify, siblings_present, Change, Watch};
+    use std::path::Path;
     use std::time::Duration;
 
-    fn at(names: &[&str]) -> Vec<PathBuf> {
-        names
-            .iter()
-            .map(|n| Path::new("/s/content").join(n))
-            .collect()
-    }
-
-    fn refs(paths: &[PathBuf]) -> Vec<&Path> {
-        paths.iter().map(AsRef::as_ref).collect()
-    }
-
     #[test]
-    fn writing_the_content_file_is_the_write_back_trigger() {
-        let p = at(&["report.pdf"]);
-        assert_eq!(
-            classify("report.pdf", &refs(&p), EventKind::Touched),
-            [Change::Content]
-        );
-    }
-
-    #[test]
-    fn anything_else_appearing_is_the_application_working() {
+    fn the_content_file_is_the_write_back_trigger_and_nothing_else_is() {
         // No table of lock file conventions. The directory held one file, this
-        // tool put it there, so whatever this is came from the editor.
+        // tool put it there, so whatever else appears came from the editor.
         for name in [
             "~$report.docx",
             ".~lock.report.pdf#",
             "report.pdf.tmp",
             "4919",
         ] {
-            let p = at(&[name]);
-            assert_eq!(
-                classify("report.pdf", &refs(&p), EventKind::Touched),
-                [Change::SiblingAppeared],
-                "{name}"
-            );
+            let at = Path::new("/s/content").join(name);
+            assert_eq!(classify("report.pdf", &at), Change::Sibling, "{name}");
+            // SPEC 2.3 permits any plain filename, a lock file's included.
+            assert_eq!(classify(name, &at), Change::Content, "{name}");
         }
-    }
-
-    #[test]
-    fn a_sibling_going_away_is_the_application_finishing() {
-        let p = at(&["~$report.docx"]);
-        assert_eq!(
-            classify("report.pdf", &refs(&p), EventKind::Gone),
-            [Change::SiblingWentAway]
-        );
-    }
-
-    #[test]
-    fn the_content_file_going_away_is_still_the_content_file() {
-        // A rename over it arrives as the content file being replaced, and an
-        // application that deletes and rewrites is doing a save in two steps.
-        // Either way the container should be asked to catch up.
-        let p = at(&["report.pdf"]);
-        assert_eq!(
-            classify("report.pdf", &refs(&p), EventKind::Gone),
-            [Change::Content]
-        );
-    }
-
-    #[test]
-    fn a_rename_naming_both_paths_reports_both() {
-        // The atomic save: a temporary sibling renamed over the target. The
-        // sibling says the application is working and the content file is the
-        // save, and dropping either would lose one of the two things the watch
-        // is for.
-        let p = at(&["report.pdf.tmp", "report.pdf"]);
-        assert_eq!(
-            classify("report.pdf", &refs(&p), EventKind::Touched),
-            [Change::SiblingAppeared, Change::Content]
-        );
-    }
-
-    #[test]
-    fn a_content_file_named_like_a_lock_file_is_still_the_content_file() {
-        // SPEC 2.3 permits any plain filename. Matching by name and not by
-        // shape is what keeps this true.
-        let p = at(&["~$report.docx"]);
-        assert_eq!(
-            classify("~$report.docx", &refs(&p), EventKind::Touched),
-            [Change::Content]
-        );
     }
 
     #[test]
