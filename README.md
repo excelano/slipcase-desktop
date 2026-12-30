@@ -48,8 +48,8 @@ Mac is on the `macos` branch and not in this one.
 
 ## Languages
 
-The window draws in German where the desktop asks for German, with English
-falling back wherever a sentence has none. `DESIGN.md` §10 is the mechanism and
+The window, the notifications and the tray menu are in German where the desktop
+asks for German, with English falling back wherever a sentence has none. `DESIGN.md` §10 is the mechanism and
 the places English still shows; `po/` holds the catalogs and the commands that
 keep them current.
 
