@@ -65,6 +65,8 @@ pub enum Request {
     },
     /// What is open, and what is left over.
     List,
+    /// Whether this session is open here: its name back, or no lines.
+    Holds(String),
     /// Close this session, by the name `List` gives it.
     Close(String),
     /// Are you there.
@@ -121,6 +123,7 @@ impl Request {
                 },
             ],
             Self::List => vec![b"list".to_vec()],
+            Self::Holds(id) => vec![b"holds".to_vec(), id.as_bytes().to_vec()],
             Self::Close(id) => vec![b"close".to_vec(), id.as_bytes().to_vec()],
             Self::Ping => vec![b"ping".to_vec()],
         }
@@ -143,6 +146,7 @@ impl Request {
                 },
             }),
             (b"list", 1) => Ok(Self::List),
+            (b"holds", 2) => Ok(Self::Holds(text(&fields[1]))),
             (b"close", 2) => Ok(Self::Close(text(&fields[1]))),
             (b"ping", 1) => Ok(Self::Ping),
             _ => Err(Error::Malformed(format!(
@@ -345,6 +349,7 @@ mod tests {
                 voice: Voice::Client,
             },
             Request::List,
+            Request::Holds("6a94-0".to_string()),
             Request::Close("6a94-0".to_string()),
             Request::Ping,
         ] {

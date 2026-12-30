@@ -549,17 +549,18 @@ fn recover_one(root: &Path, door: &Path, a: &Recover) -> Fallible {
     // A session the instance is holding is not recovery's to touch: its watcher
     // is live and its content file may be mid-save. `close` is the verb for that,
     // and it writes back on the way out.
-    if let Some(Response::Ok(lines)) = hand_over(door, &Request::List)? {
-        if lines
-            .iter()
-            .any(|l| l.starts_with(&a.id) && l.contains("open,"))
-        {
+    match hand_over(door, &Request::Holds(a.id.clone()))? {
+        None => {}
+        Some(Response::Ok(held)) if held.is_empty() => {}
+        Some(Response::Ok(_)) => {
             return Err(format!(
                 "{} is open, not left behind. Use `slipcase-open close {}`.",
                 a.id, a.id
             )
             .into());
         }
+        // An instance of another version may hold it and not know the question.
+        Some(Response::Err(why)) => return Err(why.into()),
     }
 
     let mut s = session::find(root, &a.id)?;

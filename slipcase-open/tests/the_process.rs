@@ -250,6 +250,39 @@ fn asking_what_is_open_with_nobody_running_reads_the_state_directory() {
     assert!(said.contains("--write-back"), "{said}");
 }
 
+/// Catches a leftover taken for an open session because of what its content
+/// file is called.
+#[test]
+fn recover_tells_an_open_session_from_a_leftover_whatever_it_is_called() {
+    let world = Alone::new();
+    let gone = world.container("open, plan.txt", b"first");
+    world.a_crashed_session(&gone, "open, plan.txt", b"edited");
+    let leftover = session::scan(&world.sessions()).unwrap()[0].id();
+    std::fs::remove_file(&gone).unwrap();
+
+    let c = world.container("report.txt", b"first");
+    let mut instance = world.run(&["open", c.to_str().unwrap()]).spawn().unwrap();
+    let deadline = Instant::now() + LONG_ENOUGH;
+    let open = loop {
+        let found = session::scan(&world.sessions()).unwrap();
+        if let Some(s) = found.iter().find(|s| s.id() != leftover) {
+            break s.id();
+        }
+        assert!(Instant::now() < deadline, "nothing was opened");
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    let of_leftover = world.run(&["recover", &leftover]).output().unwrap();
+    let of_open = world.run(&["recover", &open]).output().unwrap();
+    let _ = instance.kill();
+    let _ = instance.wait();
+
+    let said = String::from_utf8_lossy(&of_leftover.stderr);
+    assert!(of_leftover.status.success(), "{said}");
+    let said = String::from_utf8_lossy(&of_open.stderr);
+    assert!(!of_open.status.success(), "an open session was offered");
+    assert!(said.contains("is open, not left behind"), "{said}");
+}
+
 #[test]
 fn an_edit_left_by_a_crash_goes_back_when_the_container_is_opened() {
     // DESIGN §6.3, through the whole program rather than the engine:

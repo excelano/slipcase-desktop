@@ -288,6 +288,13 @@ impl Resident {
             Request::Ping => Response::Ok(Vec::new()),
             Request::List => self.list(),
             Request::Open { container, voice } => self.open(&container, voice, outside),
+            Request::Holds(id) => Response::Ok(
+                self.sessions
+                    .iter()
+                    .map(|o| o.session().id())
+                    .filter(|open| *open == id)
+                    .collect(),
+            ),
             Request::Close(id) => self.close(&id),
         }
     }
