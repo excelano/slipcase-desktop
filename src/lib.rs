@@ -364,13 +364,14 @@ pub fn create(content: &Path, into: &Path, watch: &Watch) -> slpc::Result<Create
 fn content_name(path: &Path) -> slpc::Result<&str> {
     path.file_name()
         .and_then(std::ffi::OsStr::to_str)
-        .ok_or_else(|| {
-            std::io::Error::other(fill(
-                t("{file} has a name that is not UTF-8, and content.file is a TOML string"),
-                &[("file", &path.display().to_string())],
-            ))
-            .into()
-        })
+        .ok_or_else(|| std::io::Error::other(not_utf8(path)).into())
+}
+
+fn not_utf8(path: &Path) -> String {
+    fill(
+        t("{file} has a name that is not UTF-8, and content.file is a TOML string"),
+        &[("file", &path.display().to_string())],
+    )
 }
 
 /// A path, and what the library made of it.
@@ -514,12 +515,8 @@ pub enum Saved {
 /// list, which is not public, so it stays a failure Save reports.
 #[must_use]
 pub fn why_not_a_content_file(path: &Path) -> Option<String> {
-    let name = path.file_name()?.to_str();
-    let Some(name) = name else {
-        return Some(fill(
-            t("{file} has a name that is not UTF-8, and content.file is a TOML string"),
-            &[("file", &path.display().to_string())],
-        ));
+    let Some(name) = path.file_name()?.to_str() else {
+        return Some(not_utf8(path));
     };
     match slpc::check_content_name(name) {
         Ok(()) => None,

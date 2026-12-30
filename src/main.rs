@@ -670,16 +670,15 @@ impl App {
         // egui 0.36 folded `TopBottomPanel` and `SidePanel` into one `Panel`.
         egui::Panel::top("bar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (enabled, label, what) in [
-                    (!busy, t("Open a container…"), Pressed::Open),
-                    (!busy, t("New container…"), Pressed::New),
+                let ways_in = ways_in().map(|(label, what)| (!busy, label, what));
+                for (enabled, label, what) in ways_in.into_iter().chain([
                     // Off until there is something to write, because DESIGN.md
                     // §5 does not write a container nothing has changed in and
                     // a button that does nothing should not invite a press.
                     (edited, t("Save"), Pressed::Save),
                     (can_undo, t("Undo"), Pressed::Undo),
                     (can_redo, t("Redo"), Pressed::Redo),
-                ] {
+                ]) {
                     if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
                         pressed = Some(what);
                     }
