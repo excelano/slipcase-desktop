@@ -44,6 +44,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
+use crate::win32::wide;
+
 use super::{menu as items, Chosen, Listed, Mood, Standing, Trouble};
 
 /// The message the icon posts to the window.
@@ -213,15 +215,21 @@ fn redress(hwnd: HWND, shown: &Shown) {
             format!("Slipcase - {n} content files open; saves go back into their containers")
         }
     };
-    for (i, c) in text.encode_utf16().enumerate().take(127) {
-        data.szTip[i] = c;
-    }
+    set_tip(&mut data, &text);
     data.uFlags = NIF_ICON | NIF_TIP;
     // SAFETY: `data` names a window and id this module added an icon for, and
     // is filled in for the duration of the call. The icon it carries is owned
     // by the cache and outlives the call.
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &raw const data);
+    }
+}
+
+fn set_tip(data: &mut NOTIFYICONDATAW, text: &str) {
+    // The last unit stays zero, which is what ends it.
+    let room = data.szTip.len() - 1;
+    for (unit, c) in data.szTip[..room].iter_mut().zip(text.encode_utf16()) {
+        *unit = c;
     }
 }
 
@@ -291,18 +299,13 @@ fn load(name: &str) -> HICON {
     if let Ok(exe) = std::env::current_exe() {
         let beside = exe.with_file_name(name);
         if beside.exists() {
-            use std::os::windows::ffi::OsStrExt as _;
-            let wide: Vec<u16> = beside
-                .as_os_str()
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
+            let path = wide(&beside);
             // SAFETY: `wide` is null-terminated and outlives the call, and the
             // handle is owned by this process for its lifetime.
             let loaded = unsafe {
                 LoadImageW(
                     None,
-                    PCWSTR(wide.as_ptr()),
+                    PCWSTR(path.as_ptr()),
                     IMAGE_ICON,
                     0,
                     0,
@@ -359,9 +362,7 @@ fn pump(shared: &std::sync::Arc<Shared>, window: &Sender<isize>, ready: &Sender<
 
         let mut data = icon_data(hwnd, Some(icon(Mood::Settled)));
         data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-        for (i, c) in "Slipcase".encode_utf16().enumerate().take(127) {
-            data.szTip[i] = c;
-        }
+        set_tip(&mut data, "Slipcase");
         if !Shell_NotifyIconW(NIM_ADD, &raw const data).as_bool() {
             return;
         }
@@ -487,11 +488,7 @@ unsafe fn offer(hwnd: HWND) {
                 w!("Needs a look - click one to clear it"),
             );
             for (at, trouble) in shown.troubles.iter().enumerate() {
-                let text: Vec<u16> = trouble
-                    .summary
-                    .encode_utf16()
-                    .chain(std::iter::once(0))
-                    .collect();
+                let text = wide(&trouble.summary);
                 let _ = AppendMenuW(menu, MF_STRING, items::dismiss(at), PCWSTR(text.as_ptr()));
             }
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -538,12 +535,9 @@ unsafe fn offer(hwnd: HWND) {
                     (false, Some(n)) => format!("{}  -  saved {n} times", listed.content_name),
                     (false, None) => listed.content_name.clone(),
                 };
-                let text: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
+                let text = wide(label);
                 let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, PCWSTR(text.as_ptr()));
-                let view: Vec<u16> = format!("View flyleaf of {}", listed.content_name)
-                    .encode_utf16()
-                    .chain(std::iter::once(0))
-                    .collect();
+                let view = wide(format!("View flyleaf of {}", listed.content_name));
                 let _ = AppendMenuW(menu, MF_STRING, items::view(at), PCWSTR(view.as_ptr()));
             }
         }

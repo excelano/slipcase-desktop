@@ -57,7 +57,7 @@ impl Toast {
     /// Where the process has no package identity, which is every run that is
     /// not from the installed package. DESIGN §9's floor is the answer.
     pub fn connect() -> windows::core::Result<Self> {
-        apartment();
+        crate::win32::multithreaded_apartment();
         // The call that needs the identity. Unpackaged it refuses, and that
         // refusal is this function's whole error case.
         let notifier = ToastNotificationManager::CreateToastNotifier()?;
@@ -136,7 +136,7 @@ impl Channel for Toast {
         let xml = body(
             &question.summary,
             &question.detail,
-            &question.choices,
+            &Choice::ALL,
             Weight::Interrupt,
         );
         let _ = self.show(&xml, Some(&question.about));
@@ -262,22 +262,6 @@ fn show_box(text: &windows::core::HSTRING, title: &windows::core::HSTRING) {
             MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_SYSTEMMODAL,
         );
     }
-}
-
-/// The apartment this thread speaks `WinRT` in.
-///
-/// Multi-threaded, for the reason in the module documentation. A thread that
-/// already chose an apartment keeps it — `RPC_E_CHANGED_MODE` is somebody
-/// else's decision and not this code's to undo — and the notifier will simply
-/// refuse afterwards, which is the same failure as having no identity and takes
-/// the same route out.
-#[allow(unsafe_code)]
-fn apartment() {
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
-    // SAFETY: the documented entry point, with no reserved parameter. Nothing
-    // is uninitialized to match it: this is the process's own thread and the
-    // apartment lasts as long as the instance does.
-    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
 /// One toast's XML.
@@ -428,7 +412,7 @@ mod tests {
         // The button carries `key` and the answer is rebuilt with `from_key`,
         // so a choice whose key did not round-trip would be a button that does
         // nothing.
-        for choice in [Choice::WriteBack, Choice::Discard, Choice::Reveal] {
+        for choice in Choice::ALL {
             assert_eq!(Choice::from_key(choice.key()), Some(choice));
             assert_eq!(escape(choice.key()), choice.key(), "a key needs escaping");
         }

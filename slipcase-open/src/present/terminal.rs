@@ -46,18 +46,8 @@ impl Channel for Terminal {
         for line in &question.detail {
             let _ = writeln!(err, "  {line}");
         }
-        for choice in &question.choices {
-            // Reveal has no verb to name, and inventing one to fill out the
-            // list would be adding a command to the interface so that a
-            // rendering could be symmetrical. The question's own detail names
-            // the directory, which is what reveal-the-folder is for.
-            if let Some(flag) = flag_for(*choice) {
-                let _ = writeln!(
-                    err,
-                    "  slipcase-open recover {} {flag}",
-                    question.about.as_str()
-                );
-            }
+        for command in Choice::commands(&question.about) {
+            let _ = writeln!(err, "  {command}");
         }
         let _ = err.flush();
     }
@@ -75,28 +65,10 @@ impl Channel for Terminal {
     }
 }
 
-/// The `recover` flag that performs a choice, where one does.
-fn flag_for(choice: Choice) -> Option<&'static str> {
-    match choice {
-        Choice::WriteBack => Some("--write-back"),
-        Choice::Discard => Some("--discard"),
-        Choice::Reveal => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{flag_for, Terminal};
-    use crate::present::{Answer, Channel, Choice};
-
-    #[test]
-    fn every_choice_is_either_a_verb_or_deliberately_not_one() {
-        // The point of the assertion is that adding a choice makes somebody
-        // decide, rather than letting it fall silently off the terminal.
-        assert_eq!(flag_for(Choice::WriteBack), Some("--write-back"));
-        assert_eq!(flag_for(Choice::Discard), Some("--discard"));
-        assert_eq!(flag_for(Choice::Reveal), None);
-    }
+    use super::Terminal;
+    use crate::present::{Answer, Channel};
 
     #[test]
     fn a_terminal_never_answers() {

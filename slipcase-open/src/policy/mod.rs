@@ -60,7 +60,7 @@ impl Settings {
         match self {
             Self::Files(f) => f
                 .locations()
-                .map(|(o, p)| (o, slpc::display_path(p).clone()))
+                .map(|(o, p)| (o, slpc::display_path(p)))
                 .collect(),
             #[cfg(windows)]
             Self::Registry(r) => r.locations(),
@@ -189,6 +189,41 @@ impl fmt::Display for Origin {
     }
 }
 
+/// A setting that is one of a few words, spelled the same in a settings file
+/// and in the registry.
+pub trait Word: Copy + 'static {
+    /// Every value, in the order a refusal names them.
+    const ALL: &'static [Self];
+
+    /// How it is written.
+    fn word(self) -> &'static str;
+
+    /// The value `said` names. A word that is none of them, or something that
+    /// is not a word at all, is a mistake worth a sentence rather than a
+    /// silent default.
+    ///
+    /// # Errors
+    ///
+    /// What it has to be instead.
+    fn from_word(said: Option<&str>) -> std::result::Result<Self, String> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|value| said == Some(value.word()))
+            .ok_or_else(|| {
+                let words: Vec<_> = Self::ALL
+                    .iter()
+                    .map(|v| format!("\"{}\"", v.word()))
+                    .collect();
+                format!(
+                    "must be {}, not {}",
+                    words.join(" or "),
+                    said.map_or_else(|| "that".to_owned(), |s| format!("\"{s}\"")),
+                )
+            })
+    }
+}
+
 /// How much the tool says without being asked.
 ///
 /// A threshold on [`crate::present::Weight`] rather than a list of switches, so
@@ -216,6 +251,17 @@ pub enum Notify {
     Important,
 }
 
+impl Word for Notify {
+    const ALL: &'static [Self] = &[Self::Everything, Self::Important];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Everything => "everything",
+            Self::Important => "important",
+        }
+    }
+}
+
 /// What a double-click on a container opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DoubleClick {
@@ -226,20 +272,14 @@ pub enum DoubleClick {
     Flyleaf,
 }
 
-impl DoubleClick {
-    /// The word a settings file and the registry use.
-    #[must_use]
-    pub fn word(self) -> &'static str {
+impl Word for DoubleClick {
+    const ALL: &'static [Self] = &[Self::Content, Self::Flyleaf];
+
+    fn word(self) -> &'static str {
         match self {
             Self::Content => "content",
             Self::Flyleaf => "flyleaf",
         }
-    }
-
-    fn from_word(word: &str) -> Option<Self> {
-        [Self::Content, Self::Flyleaf]
-            .into_iter()
-            .find(|to| to.word() == word)
     }
 }
 
@@ -251,6 +291,17 @@ pub enum Mode {
     Replace,
     /// The list is added to what is beneath.
     Append,
+}
+
+impl Word for Mode {
+    const ALL: &'static [Self] = &[Self::Replace, Self::Append];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Replace => "replace",
+            Self::Append => "append",
+        }
+    }
 }
 
 /// One layer's contribution. Every field is optional, and `None` means the

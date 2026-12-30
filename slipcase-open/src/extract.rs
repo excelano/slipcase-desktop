@@ -160,20 +160,9 @@ fn remove(at: &Path) -> bool {
 mod tests {
     use super::{extract, Error};
     use crate::session;
+    use crate::testing::container;
     use std::fs;
-    use std::path::{Path, PathBuf};
-
-    /// A container on disk holding `content_bytes` under `name`.
-    fn container(at: &Path, name: &str, content_bytes: &[u8]) -> PathBuf {
-        let doc: slpc::toml_edit::DocumentMut =
-            format!("slipcase_version = \"1.1\"\n\n[content]\nfile = \"{name}\"\n")
-                .parse()
-                .unwrap();
-        let path = at.join(format!("{name}.slpc"));
-        let out = fs::File::create(&path).unwrap();
-        slpc::pack_reader(name, content_bytes, doc, out).unwrap();
-        path
-    }
+    use std::path::Path;
 
     fn open(at: &Path) -> slpc::Container<fs::File> {
         slpc::Container::open(at).unwrap()

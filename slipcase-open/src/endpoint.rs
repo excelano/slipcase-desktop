@@ -65,37 +65,6 @@ pub fn path() -> io::Result<PathBuf> {
     }
 }
 
-/// Make the endpoint's directory, private to its owner.
-///
-/// Set after creation rather than left to the umask, which is the user's: a
-/// permissive one would leave the front door reachable by every account on the
-/// machine, and §8 puts that among the requirements rather than the
-/// improvements.
-///
-/// # Errors
-///
-/// Where the directory cannot be made or narrowed.
-pub fn prepare(at: &std::path::Path) -> io::Result<()> {
-    let dir = at.parent().unwrap_or(at);
-    std::fs::create_dir_all(dir)?;
-    private(dir)
-}
-
-#[cfg(unix)]
-fn private(dir: &std::path::Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-}
-
-/// Nothing to narrow. Windows scopes this by the inherited ACL on the directory
-/// above rather than by a mode, so this is the shape of the platform and not a
-/// stub waiting to be filled. `Result` because the Unix arm has one to give.
-#[allow(clippy::unnecessary_wraps)]
-#[cfg(not(unix))]
-fn private(_dir: &std::path::Path) -> io::Result<()> {
-    Ok(())
-}
-
 #[cfg(unix)]
 pub use unix::{bind, connect, Incoming, Listener, Stream};
 
@@ -157,7 +126,8 @@ mod unix {
     /// Where the endpoint cannot be bound, including where another instance
     /// bound it first. A caller that loses that race connects instead.
     pub fn bind(at: &Path) -> io::Result<Listener> {
-        super::prepare(at)?;
+        // The door belongs to this account, so its directory does too (DESIGN §8).
+        crate::session::create_private_dir_all(at.parent().unwrap_or(at))?;
         match UnixListener::bind(at) {
             Ok(inner) => Ok(Listener {
                 inner,
@@ -219,7 +189,6 @@ mod pipe {
 
     use std::cell::Cell;
     use std::io;
-    use std::os::windows::ffi::OsStrExt as _;
     use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
     use std::path::Path;
     use std::time::Duration;
@@ -242,6 +211,8 @@ mod pipe {
         PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
     };
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    use crate::win32::wide;
 
     /// What one instance holds in each direction. A request is a path and a verb
     /// and a response is a few lines, so this is room to spare rather than a
@@ -342,8 +313,8 @@ mod pipe {
     /// the name already — which answers `AddrInUse`, so that a caller which lost
     /// the race connects instead.
     pub fn bind(at: &Path) -> io::Result<Listener> {
-        let name = wide(at.as_os_str());
-        let security = wide(std::ffi::OsStr::new(&descriptor()?));
+        let name = wide(at);
+        let security = wide(descriptor()?);
         let first = instance(&name, &security, true).map_err(|why| {
             if is_error(&why, ERROR_ACCESS_DENIED) {
                 io::Error::new(io::ErrorKind::AddrInUse, "another instance is listening")
@@ -367,11 +338,6 @@ mod pipe {
         why.raw_os_error()
             .and_then(|got| u32::try_from(got).ok())
             .is_some_and(|got| got == code)
-    }
-
-    /// A wide, null-terminated copy, which is what every `W` entry point wants.
-    fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
-        s.encode_wide().chain(std::iter::once(0)).collect()
     }
 
     /// One entry — this account, full control — and nothing inherited into it.
@@ -563,7 +529,7 @@ pub fn connect(_at: &std::path::Path) -> io::Result<std::net::TcpStream> {
 // none of those questions. Its tests are in `windows_tests` below.
 #[cfg(all(test, unix))]
 mod tests {
-    use super::{bind, connect, path, prepare};
+    use super::{bind, connect, path};
     use crate::ipc::{answer, ask, take, Request, Response};
 
     #[test]
@@ -579,7 +545,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
         let tmp = tempfile::tempdir().unwrap();
         let at = tmp.path().join("run/slipcase-open/front-door");
-        prepare(&at).unwrap();
+        let _listener = bind(&at).unwrap();
         let mode = std::fs::metadata(at.parent().unwrap())
             .unwrap()
             .permissions()

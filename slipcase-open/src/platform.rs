@@ -133,7 +133,6 @@ mod shell {
     //! channel reachable from another thread, which it is not.
 
     use std::io;
-    use std::os::windows::ffi::OsStrExt as _;
     use std::path::Path;
 
     use windows::core::PCWSTR;
@@ -193,11 +192,7 @@ mod shell {
     pub(super) fn hand_over(content_path: &Path) -> io::Result<()> {
         // Widened here rather than in the thread, so that a path this process
         // can see is what gets sent rather than one resolved later.
-        let path: Vec<u16> = content_path
-            .as_os_str()
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
+        let path = crate::win32::wide(content_path);
         std::thread::Builder::new()
             .name("slipcase-open launch".to_owned())
             .spawn(move || {

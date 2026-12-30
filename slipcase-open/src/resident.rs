@@ -438,42 +438,60 @@ impl Resident {
                 }
                 recover::Course::Ask => {}
             }
-            let about = left.id();
             // Already asked, and still waiting. Asking again would put a second
             // copy of the same question in the message list, and answering
             // either would leave the other one behind.
-            if self.pending.iter().any(|p| p.about == about) {
+            if self.pending.iter().any(|p| p.about == left.id()) {
                 return Ok(true);
             }
-            outside.channel.ask(&Question {
-                about: about.clone(),
-                summary: fill(
-                    t("{name} was left behind."),
-                    &[("name", &left.display_name())],
+            let summary = fill(
+                t("{name} was left behind."),
+                &[("name", &left.display_name())],
+            );
+            let detail = vec![
+                fill(
+                    t("From {container}."),
+                    &[("container", &slpc::display_path(&left.record().container))],
                 ),
-                // Short, because a notification body is one paragraph however
-                // it is written. The container is named because that is what
-                // the decision is about; the session directory is not, because
-                // `Reveal` is the button that opens it.
-                detail: vec![
-                    fill(t("It is {state}."), &[("state", &state.to_string())]),
-                    fill(
-                        t("From {container}."),
-                        &[("container", &slpc::display_path(&left.record().container))],
-                    ),
-                    t("It will open once you have decided.").into(),
-                ],
-                choices: every_choice(),
-            });
-            self.pending.push(Pending {
-                about,
-                session: left,
-                then_open: Some(container.to_path_buf()),
-                asked: Instant::now(),
-            });
+                t("It will open once you have decided.").into(),
+            ];
+            let then_open = Some(container.to_path_buf());
+            self.ask(left, &state, summary, detail, then_open, outside);
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// Put DESIGN §6.3's question about `session`, and hold it for the answer.
+    ///
+    /// Short, because a notification body is one paragraph however it is
+    /// written. `detail` names the container, which is what the decision is
+    /// about; the session directory is not named, because `Reveal` opens it.
+    fn ask(
+        &mut self,
+        session: Session,
+        state: &recover::State,
+        summary: String,
+        mut detail: Vec<String>,
+        then_open: Option<PathBuf>,
+        outside: &Outside<'_>,
+    ) {
+        let about = session.id();
+        detail.insert(
+            0,
+            fill(t("It is {state}."), &[("state", &state.to_string())]),
+        );
+        outside.channel.ask(&Question {
+            about: about.clone(),
+            summary,
+            detail,
+        });
+        self.pending.push(Pending {
+            about,
+            session,
+            then_open,
+            asked: Instant::now(),
+        });
     }
 
     /// Every session, with the id apart from the words.
@@ -654,10 +672,8 @@ impl Resident {
                 still_waiting.push(lingering);
                 continue;
             }
-            let about = lingering.session().id();
             let session = lingering.into_session();
             let state = recover::state(&session);
-            let name = session.display_name();
             // DESIGN §6.3: equal to what the container holds means nothing was
             // lost, so clean up and say nothing. This is that case arriving
             // while the process is still alive to see it, which is what DESIGN
@@ -678,30 +694,18 @@ impl Resident {
                 }
                 recover::Course::Ask => {}
             }
-            outside.channel.ask(&Question {
-                about: about.clone(),
-                summary: fill(
-                    t("{name} was saved after you closed the session."),
-                    &[("name", &name)],
-                ),
-                detail: vec![
-                    fill(t("It is {state}."), &[("state", &state.to_string())]),
-                    fill(
-                        t("Into {container}."),
-                        &[(
-                            "container",
-                            &slpc::display_path(&session.record().container),
-                        )],
-                    ),
-                ],
-                choices: every_choice(),
-            });
-            self.pending.push(Pending {
-                about,
-                session,
-                then_open: None,
-                asked: Instant::now(),
-            });
+            let summary = fill(
+                t("{name} was saved after you closed the session."),
+                &[("name", &session.display_name())],
+            );
+            let detail = vec![fill(
+                t("Into {container}."),
+                &[(
+                    "container",
+                    &slpc::display_path(&session.record().container),
+                )],
+            )];
+            self.ask(session, &state, summary, detail, None, outside);
         }
         self.lingering = still_waiting;
     }
@@ -744,7 +748,6 @@ impl Resident {
                     t("The content file is in {folder}"),
                     &[("folder", &dir.display().to_string())],
                 )],
-                choices: every_choice(),
             };
             if let Err(e) = outside.launcher.launch(&dir) {
                 outside.report(&Report::ordinary(fill(
@@ -827,17 +830,11 @@ impl Resident {
     /// Withdraw one question and leave the command line in its place.
     fn stop_asking(pending: &Pending, outside: &Outside<'_>) {
         outside.channel.withdraw(&pending.about);
-        outside.report(
-            &Report::ordinary(fill(
-                t("{name} is still undecided."),
-                &[("name", &pending.session.display_name())],
-            ))
-            .and(format!(
-                "slipcase-open recover {} --write-back",
-                pending.about
-            ))
-            .and(format!("slipcase-open recover {} --discard", pending.about)),
-        );
+        let undecided = Report::ordinary(fill(
+            t("{name} is still undecided."),
+            &[("name", &pending.session.display_name())],
+        ));
+        outside.report(&Choice::commands(&pending.about).fold(undecided, Report::and));
     }
 
     /// Close every open session, and put down every question, for a shutdown
@@ -904,11 +901,6 @@ fn left_behind(session: &Session, what: &str, needs_a_person: bool) -> Listed {
     }
 }
 
-/// What can be done about an edit only a person can decide on.
-fn every_choice() -> Vec<Choice> {
-    vec![Choice::WriteBack, Choice::Discard, Choice::Reveal]
-}
-
 fn not_written_back(name: &str, why: &writeback::Error) -> Report {
     Report::interrupt(fill(
         t("{name} could not be written back."),
@@ -948,23 +940,18 @@ fn refuse(voice: Voice, outside: &Outside<'_>, why: String) -> Response {
 /// DESIGN §6.3: a recovered content file matching its container means nothing was
 /// lost, so clean up and say nothing.
 ///
-/// **It needs the resident instance.** A session that is open and not yet
-/// edited reads as unchanged, and only the instance can tell a live session
-/// from a dead one — a sweep run without it would delete a directory out from
-/// under a running editor. `live` is what the resident instance knows and
-/// nothing else does.
+/// **For an instance that holds the front door and has opened nothing yet.** A
+/// session that is open and not yet edited reads as unchanged, so a sweep any
+/// later would delete a directory out from under a running editor.
 ///
 /// # Errors
 ///
 /// Where the session root cannot be read. A session that will not go is left
 /// rather than reported: it is debris, the next sweep will try again, and
 /// failing a launch over it would be the tail wagging the dog.
-pub fn sweep(root: &Path, live: &[PathBuf]) -> io::Result<usize> {
+pub fn sweep(root: &Path) -> io::Result<usize> {
     let mut removed = 0;
     for s in session::scan(root)? {
-        if live.iter().any(|d| d == s.dir()) {
-            continue;
-        }
         // `is_quiet` and not `!needs_a_person`: an edit that never landed now
         // takes neither course, and the negation would have swept it.
         if !recover::state(&s).is_quiet() {
@@ -1100,6 +1087,7 @@ mod tests {
     use crate::policy::{Origin, Read, Source};
     use crate::present::testing::Recording as Told;
     use crate::present::Choice;
+    use crate::testing::{container, opened};
     use crate::{extract, recover, session};
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -1156,16 +1144,6 @@ mod tests {
         }
     }
 
-    fn container(at: &Path, name: &str, content_bytes: &[u8]) -> PathBuf {
-        let doc: slpc::toml_edit::DocumentMut =
-            format!("slipcase_version = \"1.1\"\n\n[content]\nfile = \"{name}\"\n")
-                .parse()
-                .unwrap();
-        let path = at.join(format!("{name}.slpc"));
-        slpc::pack_reader(name, content_bytes, doc, fs::File::create(&path).unwrap()).unwrap();
-        path
-    }
-
     fn ok(r: Response) -> Vec<String> {
         match r {
             Response::Ok(lines) => lines,
@@ -1195,8 +1173,7 @@ mod tests {
     /// back without asking. Use [`a_diverged_session`] for the tests that are
     /// about the question.
     fn a_crashed_session(root: &Path, c: &Path, name: &str, edit: &[u8]) -> session::Session {
-        let mut left = session::create(root, c, name).unwrap();
-        extract::extract(&mut slpc::Container::open(c).unwrap(), &mut left).unwrap();
+        let left = opened(root, c, name);
         fs::write(left.content_path(), edit).unwrap();
         left
     }
@@ -1374,10 +1351,6 @@ mod tests {
         assert!(asked[0]
             .about
             .starts_with(left.dir().file_name().unwrap().to_str().unwrap()));
-        assert_eq!(
-            asked[0].choices,
-            vec![Choice::WriteBack, Choice::Discard, Choice::Reveal]
-        );
         // And the instance is holding it, which is what makes an answer
         // actionable rather than a button with nobody behind it.
         assert!(!r.is_idle());
@@ -1936,39 +1909,11 @@ mod tests {
         let edited = a_crashed_session(&root, &b, "edited.pdf", b"an edit that never landed");
         let half_made = session::create(&root, &a, "quiet.pdf").unwrap();
 
-        assert_eq!(sweep(&root, &[]).unwrap(), 2);
+        assert_eq!(sweep(&root).unwrap(), 2);
         let left = session::scan(&root).unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].dir(), edited.dir());
         assert!(!half_made.dir().exists());
-    }
-
-    #[test]
-    fn the_sweep_will_not_touch_a_live_session() {
-        // Why the sweep needs the session table. A session that
-        // is open and not yet edited reads as unchanged, and deleting it would
-        // take the directory out from under a running editor.
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("sessions");
-        let c = container(tmp.path(), "report.pdf", b"first");
-        let w = World::new();
-        let mut r = Resident::new(&root);
-        ok(r.handle(opening(c), &w.outside()));
-
-        let live: Vec<_> = session::scan(&root)
-            .unwrap()
-            .iter()
-            .map(|s| s.dir().to_path_buf())
-            .collect();
-        assert!(matches!(
-            recover::state(&session::scan(&root).unwrap()[0]),
-            recover::State::Unchanged
-        ));
-
-        assert_eq!(sweep(&root, &live).unwrap(), 0);
-        assert_eq!(session::scan(&root).unwrap().len(), 1);
-        // And it would have gone, had the sweep not been told.
-        assert_eq!(sweep(&root, &[]).unwrap(), 1);
     }
 
     #[test]

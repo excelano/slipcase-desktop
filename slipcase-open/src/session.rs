@@ -300,7 +300,7 @@ fn package_store() -> Option<PathBuf> {
     }
     std::thread::spawn(|| {
         use windows::Storage::ApplicationData;
-        apartment();
+        crate::win32::multithreaded_apartment();
         let path = ApplicationData::Current()
             .ok()?
             .LocalCacheFolder()
@@ -332,20 +332,6 @@ fn packaged() -> bool {
     // licenses, and nothing is written through it.
     let how = unsafe { GetCurrentPackageFamilyName(&raw mut len, std::ptr::null_mut()) };
     how == ERROR_INSUFFICIENT_BUFFER
-}
-
-/// A multi-threaded apartment for the calling thread, which `WinRT` activation
-/// needs and which this crate only ever enters on a thread it is about to
-/// throw away.
-#[cfg(target_os = "windows")]
-#[allow(unsafe_code)]
-fn apartment() {
-    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
-    // SAFETY: the documented entry point, with no reserved parameter, on a
-    // thread this function owns. The result is ignored deliberately: `S_FALSE`
-    // means somebody had already entered on this thread, and there is nobody
-    // else on this one.
-    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]

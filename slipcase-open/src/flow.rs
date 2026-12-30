@@ -451,9 +451,9 @@ mod tests {
     use crate::platform::testing::Recording;
     use crate::policy::{Layer, Origin, Source};
     use crate::present::testing::Silent;
+    use crate::testing::container;
     use crate::writeback;
     use std::fs;
-    use std::path::{Path, PathBuf};
     use std::time::Duration;
 
     /// Says nothing at every layer, so the shipped set answers.
@@ -473,16 +473,6 @@ mod tests {
                 ..Layer::default()
             }))
         }
-    }
-
-    fn container(at: &Path, name: &str, content_bytes: &[u8]) -> PathBuf {
-        let doc: slpc::toml_edit::DocumentMut =
-            format!("slipcase_version = \"1.1\"\n\n[content]\nfile = \"{name}\"\n")
-                .parse()
-                .unwrap();
-        let path = at.join(format!("{name}.slpc"));
-        slpc::pack_reader(name, content_bytes, doc, fs::File::create(&path).unwrap()).unwrap();
-        path
     }
 
     #[test]

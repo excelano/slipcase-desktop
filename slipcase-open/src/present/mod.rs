@@ -270,7 +270,17 @@ pub enum Choice {
     Reveal,
 }
 
+/// The command line for a session left behind.
+#[must_use]
+pub fn recover_command(about: &str, flags: &str) -> String {
+    format!("slipcase-open recover {about} {flags}")
+}
+
 impl Choice {
+    /// In the order they are offered. The first is the default where a
+    /// platform distinguishes one.
+    pub const ALL: [Self; 3] = [Self::WriteBack, Self::Discard, Self::Reveal];
+
     /// The name this travels under, which a notification hands back rather than
     /// the label. Stable, because a running notification service may hold a
     /// question across an upgrade of this binary.
@@ -301,9 +311,22 @@ impl Choice {
     /// build knows.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        [Self::WriteBack, Self::Discard, Self::Reveal]
-            .into_iter()
-            .find(|c| c.key() == key)
+        Self::ALL.into_iter().find(|c| c.key() == key)
+    }
+
+    /// The command that does the same, where one does.
+    #[must_use]
+    pub fn command(self, about: &str) -> Option<String> {
+        match self {
+            Self::WriteBack => Some(recover_command(about, "--write-back")),
+            Self::Discard => Some(recover_command(about, "--discard")),
+            Self::Reveal => None,
+        }
+    }
+
+    /// Every command that settles the question about `about`.
+    pub fn commands(about: &str) -> impl Iterator<Item = String> + '_ {
+        Self::ALL.into_iter().filter_map(|c| c.command(about))
     }
 }
 
@@ -322,9 +345,6 @@ pub struct Question {
     pub about: String,
     pub summary: String,
     pub detail: Vec<String>,
-    /// In the order they should be offered. The first is the default where a
-    /// platform distinguishes one.
-    pub choices: Vec<Choice>,
 }
 
 /// What somebody chose.

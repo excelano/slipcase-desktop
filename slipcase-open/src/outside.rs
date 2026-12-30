@@ -74,7 +74,7 @@ mod tests {
     use crate::platform::testing::Recording as Launching;
     use crate::policy::{Notify, Origin, Read, Source};
     use crate::present::testing::Recording as Told;
-    use crate::present::{Choice, Question, Report};
+    use crate::present::{Question, Report};
 
     struct Default_;
     impl Source for Default_ {
@@ -130,7 +130,6 @@ mod tests {
             about: "abc-0".into(),
             summary: "report.pdf was left behind.".into(),
             detail: Vec::new(),
-            choices: vec![Choice::WriteBack, Choice::Discard],
         });
         assert_eq!(told.questions().len(), 1);
     }

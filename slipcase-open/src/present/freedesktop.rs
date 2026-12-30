@@ -237,20 +237,13 @@ impl Channel for Desktop {
         let mut body = question.detail.clone();
         let mut actions: Vec<&str> = Vec::new();
         if self.actions {
-            for choice in &question.choices {
+            for choice in Choice::ALL {
                 actions.push(choice.key());
                 actions.push(choice.label());
             }
         } else {
             body.push(String::new());
-            body.push(format!(
-                "slipcase-open recover {} --write-back",
-                question.about
-            ));
-            body.push(format!(
-                "slipcase-open recover {} --discard",
-                question.about
-            ));
+            body.extend(Choice::commands(&question.about));
         }
         // Asked at interrupt weight whether or not the buttons render, because
         // it is asked at all: nothing happens to the session until somebody
@@ -311,7 +304,7 @@ fn notifications(connection: &Connection) -> Result<Proxy<'static>, zbus::Error>
 #[cfg(test)]
 mod tests {
     use super::{escape, Desktop};
-    use crate::present::{Channel, Choice, Question, Report};
+    use crate::present::{Channel, Question, Report};
 
     #[test]
     fn a_content_name_cannot_put_markup_in_the_body() {
@@ -345,7 +338,6 @@ mod tests {
             about: "test-0".into(),
             summary: "slipcase-open: a question".into(),
             detail: vec!["It should carry three buttons.".into()],
-            choices: vec![Choice::WriteBack, Choice::Discard, Choice::Reveal],
         });
         assert!(
             !desktop.identifiers_for("test-0").is_empty(),
@@ -387,7 +379,6 @@ mod tests {
                 "It should still be in the message list a minute from now.".into(),
                 "Dismiss it by hand when you have looked.".into(),
             ],
-            choices: vec![Choice::WriteBack, Choice::Discard, Choice::Reveal],
         });
         let held = desktop.identifiers_for("persistence-0");
         assert_eq!(held.len(), 1);

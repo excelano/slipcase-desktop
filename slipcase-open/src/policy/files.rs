@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::{DoubleClick, Error, Layer, Mode, Notify, Origin, Read, Source};
+use super::{DoubleClick, Error, Layer, Origin, Read, Source, Word};
 
 /// Policy layers, each read from a path.
 ///
@@ -154,6 +154,15 @@ impl Source for Files {
     }
 }
 
+fn word<T: Word>(
+    doc: &toml_edit::DocumentMut,
+    key: &str,
+) -> std::result::Result<Option<T>, String> {
+    doc.get(key)
+        .map(|said| T::from_word(said.as_str()).map_err(|why| format!("`{key}` {why}")))
+        .transpose()
+}
+
 fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
     let bad = |cause: String| Error::Malformed {
         path: path.to_owned(),
@@ -188,53 +197,13 @@ fn parse(path: &Path, text: &str) -> std::result::Result<Layer, Error> {
             .transpose()
     };
 
-    // Spelled out rather than derived. There are two values and an
-    // administrator who writes a third has made a mistake worth a sentence,
-    // where a permissive parser would hand them `replace` and let them find out
-    // from the behaviour.
-    let mode = match doc.get("mode").map(|v| v.as_str()) {
-        None => None,
-        Some(Some("replace")) => Some(Mode::Replace),
-        Some(Some("append")) => Some(Mode::Append),
-        Some(other) => {
-            return Err(bad(format!(
-                "`mode` must be \"replace\" or \"append\", not {}",
-                other.map_or_else(|| "that".to_string(), |s| format!("\"{s}\"")),
-            )))
-        }
-    };
-
-    // Spelled out for the same reason `mode` is: two values, and a third is a
-    // mistake worth a sentence rather than a silent fallback to the default.
-    let notify = match doc.get("notify").map(|v| v.as_str()) {
-        None => None,
-        Some(Some("everything")) => Some(Notify::Everything),
-        Some(Some("important")) => Some(Notify::Important),
-        Some(other) => {
-            return Err(bad(format!(
-                "`notify` must be \"everything\" or \"important\", not {}",
-                other.map_or_else(|| "that".to_string(), |s| format!("\"{s}\"")),
-            )))
-        }
-    };
-
-    let double_click = match doc.get("double_click").map(|v| v.as_str()) {
-        None => None,
-        Some(word) => Some(word.and_then(DoubleClick::from_word).ok_or_else(|| {
-            bad(format!(
-                "`double_click` must be \"content\" or \"flyleaf\", not {}",
-                word.map_or_else(|| "that".to_string(), |s| format!("\"{s}\"")),
-            ))
-        })?),
-    };
-
     Ok(Layer {
         allowed: list("allowed")?,
-        mode,
+        mode: word(&doc, "mode").map_err(bad)?,
         denied: list("denied")?,
         user_may_extend: flag("user_may_extend")?,
-        notify,
-        double_click,
+        notify: word(&doc, "notify").map_err(bad)?,
+        double_click: word(&doc, "double_click").map_err(bad)?,
     })
 }
 

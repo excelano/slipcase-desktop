@@ -52,7 +52,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::{DoubleClick, Error, Layer, Mode, Notify, Origin, Read, Source};
+use super::{DoubleClick, Error, Layer, Origin, Read, Source, Word};
 
 /// The subtree an administrator writes to, under either hive.
 const POLICY_KEY: &str = r"SOFTWARE\Policies\Excelano\Slipcase\Open";
@@ -185,6 +185,10 @@ fn named(hive: Hive, subkey: &str, value: &str) -> PathBuf {
     PathBuf::from(format!(r"{}\{}\{}", hive.short(), subkey, value))
 }
 
+fn parsed<T: Word>(said: Option<String>) -> std::result::Result<Option<T>, String> {
+    said.map(|said| T::from_word(Some(&said))).transpose()
+}
+
 fn read(hive: Hive, subkey: &str) -> Read {
     use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
@@ -240,9 +244,6 @@ fn read(hive: Hive, subkey: &str) -> Read {
             .map_err(|_| bad(name, "must be a REG_DWORD of 0 or 1".to_string()))
     };
 
-    // Spelled out rather than derived, the same way `files::parse` spells them
-    // out: there are two values, and an administrator who writes a third has
-    // made a mistake worth a sentence.
     let word = |name: &str| -> std::result::Result<Option<String>, Error> {
         if !has(name) {
             return Ok(None);
@@ -252,48 +253,13 @@ fn read(hive: Hive, subkey: &str) -> Read {
             .map_err(|_| bad(name, "must be a REG_SZ".to_string()))
     };
 
-    let mode = match word("mode")?.as_deref() {
-        None => None,
-        Some("replace") => Some(Mode::Replace),
-        Some("append") => Some(Mode::Append),
-        Some(other) => {
-            return Err(bad(
-                "mode",
-                format!("must be \"replace\" or \"append\", not \"{other}\""),
-            ))
-        }
-    };
-
-    let notify = match word("notify")?.as_deref() {
-        None => None,
-        Some("everything") => Some(Notify::Everything),
-        Some("important") => Some(Notify::Important),
-        Some(other) => {
-            return Err(bad(
-                "notify",
-                format!("must be \"everything\" or \"important\", not \"{other}\""),
-            ))
-        }
-    };
-
-    let double_click = word("double_click")?
-        .map(|said| {
-            DoubleClick::from_word(&said).ok_or_else(|| {
-                bad(
-                    "double_click",
-                    format!("must be \"content\" or \"flyleaf\", not \"{said}\""),
-                )
-            })
-        })
-        .transpose()?;
-
     Ok(Some(Layer {
         allowed: list("allowed")?,
-        mode,
+        mode: parsed(word("mode")?).map_err(|why| bad("mode", why))?,
         denied: list("denied")?,
         user_may_extend: flag("user_may_extend")?,
-        notify,
-        double_click,
+        notify: parsed(word("notify")?).map_err(|why| bad("notify", why))?,
+        double_click: parsed(word("double_click")?).map_err(|why| bad("double_click", why))?,
     }))
 }
 

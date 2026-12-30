@@ -46,7 +46,7 @@ use slipcase_open::i18n::{fill, t};
 use slipcase_open::ipc::{self, Request, Response, Voice};
 use slipcase_open::outside::Outside;
 use slipcase_open::platform::Host;
-use slipcase_open::policy;
+use slipcase_open::policy::{self, Word as _};
 use slipcase_open::present::{self, Channel, Report};
 use slipcase_open::resident::{self, Resident};
 use slipcase_open::{recover, session, window};
@@ -362,7 +362,7 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
 
     // Before the first session, and with nothing live yet to protect. DESIGN
     // §6.3: an unchanged leftover means nothing was lost, so it goes quietly.
-    let _ = resident::sweep(root, &[]);
+    let _ = resident::sweep(root);
 
     let mut instance = Resident::new(root);
     instance.put_back_what_was_left(&outside);
@@ -525,13 +525,13 @@ fn sessions(root: &Path, door: &Path) -> Fallible {
             // The command itself is a command and stays as it is typed; the
             // sentence in front of it is not.
             recover::Course::WriteBack => println!(
-                "    {} slipcase-open recover {} --write-back",
+                "    {} {}",
                 t("goes back the next time a container is opened, or:"),
-                s.id()
+                present::recover_command(&s.id(), "--write-back")
             ),
             recover::Course::Ask => println!(
-                "    slipcase-open recover {} --write-back|--discard",
-                s.id()
+                "    {}",
+                present::recover_command(&s.id(), "--write-back|--discard")
             ),
         }
     }
@@ -660,12 +660,8 @@ fn settings(root: &Path, door: &Path) -> Fallible {
         println!("Where settings are read, in order of authority:");
         println!();
         for (origin, where_it_is) in layers {
-            println!(
-                "  {:<14}  {} ({})",
-                origin,
-                where_it_is,
-                layer_state(&source, origin, resolved.as_ref().ok())
-            );
+            let state = layer_state(&source, origin, resolved.as_ref().ok());
+            row(&origin.to_string(), &format!("{where_it_is} ({state})"));
         }
         println!();
     }
@@ -681,21 +677,9 @@ fn settings(root: &Path, door: &Path) -> Fallible {
     let denied: Vec<&str> = effective.denied().collect();
     labelled("allowed", &allowed);
     labelled("denied", &denied);
-    println!(
-        "  {:<14}  {}",
-        "notify",
-        // The spelling the file itself uses, so that what this prints can be
-        // typed back into it.
-        match effective.notify {
-            policy::Notify::Everything => "everything",
-            policy::Notify::Important => "important",
-        }
-    );
-    println!(
-        "  {:<14}  {}",
-        "double-click",
-        effective.double_click.word()
-    );
+    // The spelling the settings use, so that it can be typed back into them.
+    row("notify", effective.notify.word());
+    row("double-click", effective.double_click.word());
     println!();
 
     for notice in notices(&effective) {
@@ -711,10 +695,10 @@ fn settings(root: &Path, door: &Path) -> Fallible {
     // is not configuration is a directory nothing else prints.
     println!("Where the tool keeps its own state:");
     println!();
-    println!("  {:<14}  {}", "sessions", slpc::display_path(root));
-    println!("  {:<14}  {}", "front door", slpc::display_path(door));
+    row("sessions", &slpc::display_path(root));
+    row("front door", &slpc::display_path(door));
     let (speaks, refused) = how_it_speaks();
-    println!("  {:<14}  {speaks}", "notifications");
+    row("notifications", &speaks);
     if let Some(why) = refused {
         // Named here and nowhere else. DESIGN §9's fallback is silent on
         // purpose — announcing it on every run would be the first thing this
@@ -722,7 +706,7 @@ fn settings(root: &Path, door: &Path) -> Fallible {
         // exactly the verb somebody reaches for when they are asking why
         // nothing appeared, and a silence with no account of itself is the
         // thing that cannot be debugged.
-        println!("  {:<14}  {why}", "");
+        row("", &why);
     }
     Ok(())
 }
@@ -872,44 +856,36 @@ fn layer_state(
     }
 }
 
+/// One line of the report: a label, and what goes with it.
+fn row(label: &str, value: &str) {
+    println!("  {label:<14}  {value}");
+}
+
 /// A label and a list, wrapped under itself rather than off the side.
 ///
 /// The permitted set is thirty entries before anybody configures anything,
 /// which is one line nobody reads and three that anybody can.
 fn labelled(label: &str, items: &[&str]) {
-    const INDENT: usize = 18;
-    const WIDTH: usize = 78;
+    const WIDTH: usize = 60;
 
-    if items.is_empty() {
-        println!("  {label:<14}  nothing");
-        return;
-    }
-    let mut line = String::new();
-    let mut first = true;
+    let mut lines = vec![String::new()];
     for item in items {
-        let piece = if line.is_empty() {
-            (*item).to_string()
+        let line = lines.last_mut().expect("starts with one");
+        if line.is_empty() {
+            line.push_str(item);
+        } else if line.len() + 2 + item.len() > WIDTH {
+            line.push(',');
+            lines.push((*item).to_owned());
         } else {
-            format!(", {item}")
-        };
-        if !line.is_empty() && INDENT + line.len() + piece.len() > WIDTH {
-            println!("{}{line},", head(label, first));
-            first = false;
-            line = (*item).to_string();
-        } else {
-            line.push_str(&piece);
+            line.push_str(", ");
+            line.push_str(item);
         }
     }
-    println!("{}{line}", head(label, first));
-}
-
-/// The label on the first line of a wrapped list, and the space it occupied on
-/// every line after it.
-fn head(label: &str, first: bool) -> String {
-    if first {
-        format!("  {label:<14}  ")
-    } else {
-        " ".repeat(18)
+    if items.is_empty() {
+        lines[0].push_str("nothing");
+    }
+    for (at, line) in lines.iter().enumerate() {
+        row(if at == 0 { label } else { "" }, line);
     }
 }
 

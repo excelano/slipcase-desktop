@@ -192,26 +192,10 @@ pub fn write_back(session: &mut Session) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::{write_back, Error};
-    use crate::{extract, session};
+    use crate::session;
+    use crate::testing::{container_with, opened};
     use std::fs;
-    use std::path::{Path, PathBuf};
-
-    fn container_with(at: &Path, name: &str, content_bytes: &[u8], extra: &str) -> PathBuf {
-        let doc: slpc::toml_edit::DocumentMut =
-            format!("slipcase_version = \"1.1\"\n{extra}\n[content]\nfile = \"{name}\"\n")
-                .parse()
-                .unwrap();
-        let path = at.join(format!("{name}.slpc"));
-        slpc::pack_reader(name, content_bytes, doc, fs::File::create(&path).unwrap()).unwrap();
-        path
-    }
-
-    /// A session with the content file already extracted into it.
-    fn opened(root: &Path, container: &Path, name: &str) -> session::Session {
-        let mut s = session::create(root, container, name).unwrap();
-        extract::extract(&mut slpc::Container::open(container).unwrap(), &mut s).unwrap();
-        s
-    }
+    use std::path::Path;
 
     fn content_of(container: &Path) -> Vec<u8> {
         let mut c = slpc::Container::open(container).unwrap();

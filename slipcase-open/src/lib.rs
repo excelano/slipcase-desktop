@@ -50,7 +50,11 @@ pub mod recover;
 pub mod resident;
 pub mod session;
 pub mod table;
+#[cfg(test)]
+mod testing;
 pub mod watch;
+#[cfg(windows)]
+mod win32;
 pub mod window;
 pub mod writeback;
 pub mod xdg;

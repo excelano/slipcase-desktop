@@ -314,25 +314,9 @@ pub fn crc_of(path: &Path) -> io::Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::{crc_of, held, state, Course, Held, State};
-    use crate::{extract, session, writeback};
+    use crate::testing::{container, opened};
+    use crate::{session, writeback};
     use std::fs;
-    use std::path::{Path, PathBuf};
-
-    fn container(at: &Path, name: &str, content_bytes: &[u8]) -> PathBuf {
-        let doc: slpc::toml_edit::DocumentMut =
-            format!("slipcase_version = \"1.1\"\n\n[content]\nfile = \"{name}\"\n")
-                .parse()
-                .unwrap();
-        let path = at.join(format!("{name}.slpc"));
-        slpc::pack_reader(name, content_bytes, doc, fs::File::create(&path).unwrap()).unwrap();
-        path
-    }
-
-    fn opened(root: &Path, c: &Path, name: &str) -> session::Session {
-        let mut s = session::create(root, c, name).unwrap();
-        extract::extract(&mut slpc::Container::open(c).unwrap(), &mut s).unwrap();
-        s
-    }
 
     #[test]
     fn an_edited_session_holds_its_container_with_nobody_running() {
