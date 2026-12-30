@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slipcase-desktop\n"
 "Report-Msgid-Bugs-To: https://github.com/excelano/slipcase-desktop/issues\n"
-"POT-Creation-Date: 2026-12-28 15:27-0600\n"
+"POT-Creation-Date: 2026-12-30 15:11-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,237 +18,237 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/lib.rs:369 src/lib.rs:520
+#: src/lib.rs:372
 msgid "{file} has a name that is not UTF-8, and content.file is a TOML string"
 msgstr ""
 
-#: src/lib.rs:527
+#: src/lib.rs:524
 msgid "{name} cannot be a content file's name: {reason}"
 msgstr ""
 
-#: src/lib.rs:603
+#: src/lib.rs:600
 msgid "{n} byte"
 msgid_plural "{n} bytes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/lib.rs:622
+#: src/lib.rs:619
 msgid "{size} {unit} ({n} bytes)"
 msgstr ""
 
-#: src/lib.rs:717
+#: src/lib.rs:714
 msgid "cannot be read: {reason}"
 msgstr ""
 
-#: src/main.rs:517
+#: src/main.rs:500
 msgid "Close session"
 msgstr ""
 
-#: src/main.rs:671 src/main.rs:1211
-msgid "Open a container…"
-msgstr ""
-
-#: src/main.rs:672 src/main.rs:1212
-msgid "New container…"
-msgstr ""
-
-#: src/main.rs:676
+#: src/main.rs:678
 msgid "Save"
 msgstr ""
 
-#: src/main.rs:677 src/main.rs:1475
+#: src/main.rs:679 src/main.rs:1487
 msgid "Undo"
 msgstr ""
 
-#: src/main.rs:678
+#: src/main.rs:680
 msgid "Redo"
 msgstr ""
 
-#: src/main.rs:685
+#: src/main.rs:687
 msgid "edited"
 msgstr ""
 
-#: src/main.rs:702
+#: src/main.rs:704
 msgid "The choice was not kept: {reason}"
 msgstr ""
 
-#: src/main.rs:721
+#: src/main.rs:723
 msgid "The content file is open. Close its session before replacing it."
 msgstr ""
 
-#: src/main.rs:734
+#: src/main.rs:740
 msgid "Session closed."
 msgstr ""
 
-#: src/main.rs:736
+#: src/main.rs:743
 msgid "Not closed: {reason}"
 msgstr ""
 
-#: src/main.rs:759
+#: src/main.rs:766
 msgid "Not saved: this account has no folder for application state."
 msgstr ""
 
-#: src/main.rs:766
+#: src/main.rs:773
 msgid "Saved."
 msgstr ""
 
-#: src/main.rs:767
+#: src/main.rs:774
 msgid "Nothing had changed, so nothing was written."
 msgstr ""
 
-#: src/main.rs:769
+#: src/main.rs:776
 msgid "Not saved. What was written did not read back conformant: {verdict}"
 msgstr ""
 
-#: src/main.rs:773
+#: src/main.rs:780
 msgid "Not saved: another program is writing to this container. Try again."
 msgstr ""
 
-#: src/main.rs:776
+#: src/main.rs:783
 msgid "Not saved: {reason}"
 msgstr ""
 
-#: src/main.rs:814
+#: src/main.rs:821
 msgid "Not opened: {reason}"
 msgstr ""
 
-#: src/main.rs:825
+#: src/main.rs:837
 msgid "the extraction stopped without saying why"
 msgstr ""
 
-#: src/main.rs:840
+#: src/main.rs:852
 msgid "the container was not made, and nothing said why"
 msgstr ""
 
-#: src/main.rs:858
+#: src/main.rs:870
 msgid "Made."
 msgstr ""
 
-#: src/main.rs:865
+#: src/main.rs:877
 msgid ""
 "Made. Where the content file came from could not be carried onto it: {reason}"
 msgstr ""
 
-#: src/main.rs:871 src/main.rs:1502
+#: src/main.rs:883 src/main.rs:1514
 msgid "Stopped. Nothing was left behind."
 msgstr ""
 
-#: src/main.rs:887
+#: src/main.rs:899
 msgid ""
 "Not made: the document in that container is open or has an edit waiting. "
 "Choose another name."
 msgstr ""
 
-#: src/main.rs:909
+#: src/main.rs:921
 msgid "Not made. What was written did not read back conformant: {verdict}"
 msgstr ""
 
-#: src/main.rs:913
+#: src/main.rs:925
 msgid "Not made: {reason}"
 msgstr ""
 
-#: src/main.rs:1039
+#: src/main.rs:1051
 msgid "Open a container"
 msgstr ""
 
-#: src/main.rs:1040 src/main.rs:1049
+#: src/main.rs:1052 src/main.rs:1061
 msgid "slipcases"
 msgstr ""
 
-#: src/main.rs:1041 src/main.rs:1050
+#: src/main.rs:1053 src/main.rs:1062
 msgid "All files"
 msgstr ""
 
-#: src/main.rs:1044
+#: src/main.rs:1056
 msgid "Extract the content file to"
 msgstr ""
 
-#: src/main.rs:1045
+#: src/main.rs:1057
 msgid "Replace the content file with"
 msgstr ""
 
-#: src/main.rs:1046
+#: src/main.rs:1058
 msgid "Make a container out of"
 msgstr ""
 
-#: src/main.rs:1048
+#: src/main.rs:1060
 msgid "Write the container to"
 msgstr ""
 
-#: src/main.rs:1152
+#: src/main.rs:1164
 msgid ""
 "The last edit to the document has not been written back. Press Open to "
 "finish that."
 msgstr ""
 
-#: src/main.rs:1172
+#: src/main.rs:1184
 msgid "Show the flyleaf when I double-click a container"
 msgstr ""
 
-#: src/main.rs:1177
+#: src/main.rs:1189
 msgid "Set by your administrator"
 msgstr ""
 
-#: src/main.rs:1263
+#: src/main.rs:1223
+msgid "Open a container…"
+msgstr ""
+
+#: src/main.rs:1224
+msgid "New container…"
+msgstr ""
+
+#: src/main.rs:1275
 msgid "Open a container to see what is in it, or make one out of a file."
 msgstr ""
 
-#: src/main.rs:1310
+#: src/main.rs:1322
 msgid "Stop"
 msgstr ""
 
-#: src/main.rs:1337
+#: src/main.rs:1349
 msgid "Opens with {application}"
 msgstr ""
 
-#: src/main.rs:1347
+#: src/main.rs:1359
 msgid "Cannot be opened here: {reason}"
 msgstr ""
 
-#: src/main.rs:1356
+#: src/main.rs:1368
 msgid "Open is off: {reason}."
 msgstr ""
 
-#: src/main.rs:1372
+#: src/main.rs:1384
 msgid ""
 "The content file is an executable file; the extracted copy will not be "
 "executable."
 msgstr ""
 
-#: src/main.rs:1388
+#: src/main.rs:1400
 msgid ""
 "This container arrived from elsewhere, and the content file will carry that."
 msgstr ""
 
-#: src/main.rs:1420
+#: src/main.rs:1432
 msgid "Cancel"
 msgstr ""
 
-#: src/main.rs:1425
+#: src/main.rs:1437
 msgid "Opening…"
 msgstr ""
 
-#: src/main.rs:1430
+#: src/main.rs:1442
 msgid "Open"
 msgstr ""
 
-#: src/main.rs:1431
+#: src/main.rs:1443
 msgid "Extract…"
 msgstr ""
 
-#: src/main.rs:1432
+#: src/main.rs:1444
 msgid "Replace…"
 msgstr ""
 
-#: src/main.rs:1468
+#: src/main.rs:1480
 msgid "Will be replaced by {file} when this is saved."
 msgstr ""
 
-#: src/main.rs:1484
+#: src/main.rs:1496
 msgid "Opened. Saves go back into this container."
 msgstr ""
 
-#: src/main.rs:1492
+#: src/main.rs:1504
 msgid "Extracted to {file}"
 msgstr ""
 

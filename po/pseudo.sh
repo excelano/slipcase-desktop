@@ -1,53 +1,34 @@
 #!/bin/sh
-# Write the pseudolocale catalogue from the template.
+# Write each program's pseudolocale catalog from its template.
 #
-# A pseudolocale is a catalogue that translates nothing and changes everything:
-# every message comes back accented and 40% longer, inside brackets. Run the
-# application in it and three defects show themselves at a glance, none of
-# which any test in this repository can reach.
+# A pseudolocale translates nothing and changes everything: every message comes
+# back accented and 40% longer, inside brackets. Run a debug build in it and
+# three defects show themselves.
 #
 #   A string still in English is a string that never went through `t`.
-#   A sentence with no brackets around it is one the catalogue never saw.
+#   A sentence with no brackets around it is one the catalog never saw.
 #   A label with its end cut off is a layout built to the width of English.
 #
-# The third is the one German will actually hit — German runs about a third
-# longer than English — and this finds it without anybody reading German, which
-# is what makes it worth having before the translation rather than after.
+#     ./po/pseudo.sh && POTEXT_LANG=en-x-pseudo cargo run -- container.slpc
 #
-# Its tag is `en-x-pseudo`: a BCP-47 private-use subtag rather than gettext's
-# `en@pseudo`, because `potext` drops the `@modifier` when it normalises a
-# locale name and `en@pseudo` would arrive as plain `en`.
-#
-#     ./po/pseudo.sh && cargo run -- container.slpc      # with POTEXT_LANG set
-#
-# The catalogue is committed and is compiled into debug builds alone, so a
-# release carries nothing of it. `src/main.rs` is where that is spelled.
+# The tag is a BCP-47 private-use subtag because `potext` drops the `@modifier`
+# from a locale name, so gettext's `en@pseudo` would arrive as plain `en`. The
+# catalogs are compiled into debug builds alone.
 #
 # Author: David M. Anderson
 # Built with AI assistance (Claude, Anthropic)
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-cd "$here/.."
 
-pot=po/slipcase-desktop.pot
+pseudo() {
+cd "$2"
+pot="po/$1.pot"
 out=po/en-x-pseudo.po
 
-# `msgen` fills every msgstr with its own msgid, which is the English
-# catalogue; `msgfilter` then pipes each one through the transform below.
-# Both are gettext's own, so this needs nothing the update script does not.
-#
-# **The filter leaves `{placeholders}` alone.** They are looked up by name at
-# run time, and an accented `{réäsön}` would be a placeholder no call site
-# fills — the message would come out with braces in it and the defect would
-# look like the pseudolocale's rather than the window's.
-# **The charset is forced to UTF-8 before the filter and not after it.** Where
-# every message is ASCII, `msgen` writes `charset=ASCII` into the catalogue it
-# hands on, and `msgfilter` then drops every non-ASCII byte the filter produced:
-# the accents and the padding dots vanish and what comes back is the English
-# with letters missing. It reads as a broken filter and is a declared encoding.
-# Measured in slipcase-open on 2026-09-09, the first application here whose
-# messages carry no `…` or accent of their own to make `msginit` choose UTF-8.
+# The filter leaves `{placeholders}` alone, because they are looked up by name
+# at run time. The charset is forced to UTF-8 before it, because `msgfilter`
+# drops every non-ASCII byte the filter writes into a catalog declared ASCII.
 msgen "$pot" |
     sed 's/charset=[A-Za-z0-9_-]*/charset=UTF-8/' |
     msgfilter --keep-header --output-file="$out" awk '
@@ -84,13 +65,14 @@ function accent(s,   n, i, c, r) {
     return n
 }'
 
-# The header `msgen` copies is the template's, which says `charset=CHARSET`.
-# `msgfmt` refuses that, and so would anything else that reads the file.
-sed -i 's/charset=CHARSET/charset=UTF-8/' "$out"
 sed -i 's/^"Language: \\n"/"Language: en-x-pseudo\\n"/' "$out"
 sed -i 's/^"Language-Team: LANGUAGE <LL@li.org>\\n"/"Language-Team: none\\n"/' "$out"
 sed -i 's/^"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\\n"/"Plural-Forms: nplurals=2; plural=(n != 1);\\n"/' "$out"
 
 msgfmt --check --output-file=/dev/null "$out"
-printf '%s: ' "$out"
+printf '%s %s: ' "$1" "$out"
 msgfmt --statistics --output-file=/dev/null "$out" 2>&1
+}
+
+(pseudo slipcase-desktop "$here/..")
+(pseudo slipcase-open "$here/../slipcase-open")
