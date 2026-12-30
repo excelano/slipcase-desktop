@@ -53,3 +53,4 @@ pub mod table;
 pub mod watch;
 pub mod window;
 pub mod writeback;
+pub mod xdg;

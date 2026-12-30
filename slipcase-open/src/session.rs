@@ -235,12 +235,7 @@ pub fn default_root() -> io::Result<PathBuf> {
 
 #[cfg(target_os = "linux")]
 fn platform_base() -> Option<PathBuf> {
-    if let Some(x) = std::env::var_os("XDG_STATE_HOME").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(x));
-    }
-    // The fallback the XDG base directory specification names, rather than one
-    // of this project's choosing.
-    Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state"))
+    crate::xdg::directory_or("XDG_STATE_HOME", ".local/state")
 }
 
 /// `%LOCALAPPDATA%` where this process is an ordinary program, and the

@@ -83,10 +83,7 @@ mod last_folder {
 
     /// The state directory, per the XDG base directory specification.
     fn base() -> Option<PathBuf> {
-        if let Some(state) = std::env::var_os("XDG_STATE_HOME") {
-            return Some(PathBuf::from(state));
-        }
-        std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
+        slipcase_open::xdg::directory_or("XDG_STATE_HOME", ".local/state")
     }
 
     fn file_in(base: &Path) -> PathBuf {

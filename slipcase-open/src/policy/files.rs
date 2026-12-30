@@ -123,7 +123,7 @@ impl Files {
         #[cfg(target_os = "linux")]
         {
             let mut files = Self::none().at(Origin::MachinePolicy, "/etc/slipcase/open.toml");
-            if let Some(dir) = config_home() {
+            if let Some(dir) = crate::xdg::directory_or("XDG_CONFIG_HOME", ".config") {
                 files = files.at(Origin::Configuration, dir.join("slipcase-open/policy.toml"));
             }
             files
@@ -133,15 +133,6 @@ impl Files {
             Self::none()
         }
     }
-}
-
-/// `$XDG_CONFIG_HOME`, or the fallback the specification names.
-#[cfg(target_os = "linux")]
-fn config_home() -> Option<PathBuf> {
-    if let Some(x) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(x));
-    }
-    Some(PathBuf::from(std::env::var_os("HOME")?).join(".config"))
 }
 
 impl Source for Files {

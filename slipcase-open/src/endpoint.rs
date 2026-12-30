@@ -56,25 +56,13 @@ pub fn path() -> io::Result<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        if let Some(dir) = runtime_dir() {
+        if let Some(dir) = crate::xdg::directory("XDG_RUNTIME_DIR") {
             return Ok(dir.join("slipcase-open").join("front-door"));
         }
         let sessions = crate::session::default_root()?;
         let base = sessions.parent().unwrap_or(&sessions).to_path_buf();
         Ok(base.join("front-door"))
     }
-}
-
-#[cfg(unix)]
-fn runtime_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-}
-
-#[cfg(all(not(unix), not(windows)))]
-fn runtime_dir() -> Option<PathBuf> {
-    None
 }
 
 /// Make the endpoint's directory, private to its owner.

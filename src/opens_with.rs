@@ -45,6 +45,8 @@ mod linux {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
+    use slipcase_open::xdg;
+
     /// The media type `xdg-mime` gives a file of this name.
     ///
     /// `xdg-mime` needs a file that is there, and an empty one reports as
@@ -194,16 +196,14 @@ mod linux {
     /// Where desktop entries live, in the order the XDG basedir specification
     /// says to search them.
     fn data_dirs() -> Vec<PathBuf> {
-        let mut dirs = Vec::new();
-        if let Some(home) = std::env::var_os("XDG_DATA_HOME") {
-            dirs.push(PathBuf::from(home));
-        } else if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(home).join(".local/share"));
-        }
         let rest = std::env::var("XDG_DATA_DIRS")
-            .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
-        dirs.extend(rest.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
-        dirs
+            .ok()
+            .filter(|dirs| !dirs.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
+        xdg::directory_or("XDG_DATA_HOME", ".local/share")
+            .into_iter()
+            .chain(rest.split(':').filter(|s| !s.is_empty()).map(PathBuf::from))
+            .collect()
     }
 
     #[cfg(test)]
