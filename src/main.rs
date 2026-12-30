@@ -285,6 +285,9 @@ fn main() -> eframe::Result {
     )
 }
 
+/// How often the container on screen is checked for another program's write.
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(1);
+
 struct App {
     /// The container named on the command line, if there was one.
     opened: Option<Opened>,
@@ -1534,6 +1537,12 @@ impl App {
         {
             ui.ctx().request_repaint();
         }
+        // Another program writes the container while somebody may be looking at
+        // its card, and nothing else would draw it again.
+        if let Some(opened) = &mut self.opened {
+            opened.refresh_content();
+            ui.ctx().request_repaint_after(LOOK_AGAIN);
+        }
 
         // Clicks are read inside the panels and acted on after them, because a
         // panel holds a borrow of the state a click changes.
@@ -1771,6 +1780,33 @@ mod tests {
         assert!(matches!(app.creating, Creating::Idle));
         assert!(app.said.as_ref().is_some_and(|s| s.wrong));
         assert_eq!(std::fs::read(&path).expect("reads"), before);
+    }
+
+    /// The defect this catches is a card that keeps the size the document had
+    /// when the container was opened, and a fix for it that reads the flyleaf
+    /// again and loses an edit nobody has saved.
+    #[test]
+    fn the_card_follows_a_write_back_and_an_unsaved_edit_stays() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (path, sessions) = an_edit_left_behind(dir.path());
+        let mut app = app(Some(Opened::open(&path)));
+        assert!(drawn(&mut app).contains("7 bytes"));
+        app.opened
+            .as_mut()
+            .and_then(|o| o.flyleaf.as_mut())
+            .expect("a flyleaf")
+            .tree_mut()["title"] = slpc::toml_edit::value("unsaved");
+
+        let mut left = slipcase_open::session::scan(&sessions)
+            .expect("scans")
+            .remove(0);
+        std::fs::write(left.content_path(), b"a longer edit").expect("edits");
+        slipcase_open::writeback::write_back(&mut left).expect("writes back");
+
+        let text = drawn(&mut app);
+        assert!(text.contains("13 bytes"), "{text}");
+        assert!(text.contains("unsaved"), "{text}");
+        assert!(app.notes().0, "the edit is still waiting for a Save");
     }
 
     /// Every piece of text a frame draws.
@@ -2078,8 +2114,7 @@ mod tests {
         path
     }
 
-    /// The state a person sees before they have opened anything. Slice 5 is
-    /// where it stopped being a placeholder.
+    /// The state a person sees before they have opened anything.
     #[test]
     fn the_empty_state_renders() {
         let mut app = app(None);

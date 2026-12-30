@@ -385,6 +385,16 @@ pub struct Opened {
     /// the platform's business — which is DESIGN.md §3's rule applied to
     /// provenance instead of to type.
     pub from_elsewhere: bool,
+    /// What the file was when the card was read from it.
+    seen: Option<Seen>,
+}
+
+/// When a file was last written, and its length.
+type Seen = (std::time::SystemTime, u64);
+
+fn seen(path: &Path) -> Option<Seen> {
+    let about = std::fs::metadata(path).ok()?;
+    Some((about.modified().ok()?, about.len()))
 }
 
 /// What this application is willing to spend before it knows what it is holding.
@@ -624,6 +634,8 @@ impl Opened {
     #[must_use]
     pub fn open(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
+        // Before the reads, so that a write arriving among them is noticed.
+        let seen = seen(&path);
         // Two reads rather than one. `Container::read` fails the content check
         // before it yields a document, so the tree for a container that failed
         // that check has to be asked for separately.
@@ -663,6 +675,25 @@ impl Opened {
             flyleaf,
             content,
             from_elsewhere,
+            seen,
+        }
+    }
+
+    /// Describe the content file again where another program has written the
+    /// container, which is what `slipcase-open` does with every save.
+    ///
+    /// The flyleaf is left as it is, because it may hold edits nobody has
+    /// saved. A container that is gone or cannot be read keeps its card.
+    pub fn refresh_content(&mut self) {
+        let now = seen(&self.path);
+        if now.is_none() || now == self.seen {
+            return;
+        }
+        self.seen = now;
+        if self.content.is_some() {
+            if let Some(content) = Content::of(&self.path) {
+                self.content = Some(content);
+            }
         }
     }
 

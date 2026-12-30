@@ -133,7 +133,7 @@ Neither question may be guessed. Which file goes in is what is being asked for, 
 
 **One write at a time.** Making a container ends by showing it, exactly as opening one does, so a person who opened a container while one was being packed would watch it replaced a moment later, taking any unsaved edit with it. A pack under way disables the same presses the window already disables for a dialog, the card's three included.
 
-**The content file: extract and replace, as explicit actions.** Edits made after Open come back through `slipcase-open`, which watches for them; the window does not.
+**The content file: extract and replace, as explicit actions.** Edits made after Open come back through `slipcase-open`, which watches for them. The window looks once a second at when the container was last written and reads the card again when that changes. It leaves the flyleaf alone, which may hold edits nobody has saved.
 
 **Two programs may write one container, and a lock decides whose turn it is.** Every write takes an advisory lock named for the container, from `slipcase-open`'s `lock` module, and holds it from reading the container to replacing it, so a Save keeps a content file that was written back a moment before. A Save that cannot have the lock in time says so and writes nothing.
 
