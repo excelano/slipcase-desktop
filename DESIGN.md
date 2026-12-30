@@ -262,7 +262,8 @@ MSI through WiX, Inno Setup and NSIS are each rejected for the same reason: ever
 
 The window draws in German where the desktop asks for German, and in English
 everywhere else. The mechanism is the `potext` crate; `i18n` in `src/lib.rs` is
-where this application's catalog is declared. This section is what the rest of
+where this application's catalog is declared. `slipcase-open` declares its own the
+same way, for its notifications, refusals and tray menu. This section is what the rest of
 the application is allowed to assume.
 
 **A message is looked up by its English text, never by a key.** `t("Save")`
@@ -279,7 +280,7 @@ format rests on, and it is why `.po` beat a key-value catalog that has no
 way to say *this was true of a sentence we no longer show*.
 
 **`po/update-po.sh` is the only way the catalogs move.** It re-reads every
-string out of `src/`, merges each catalog, and refuses one that will not
+string out of both programs' sources, merges each catalog, and refuses one that will not
 compile. Run it after changing any sentence a person reads.
 
 **`po/pseudo.sh` writes a run to do by hand.** The pseudolocale translates
