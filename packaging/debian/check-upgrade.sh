@@ -21,7 +21,8 @@ usage: check-upgrade.sh [--dist DIR] [--published DIR]
 
   --dist DIR       the packages to check (default: ./dist)
   --published DIR  slipcase-open 0.3.1-1 and slipcase-desktop 0.3.2, already
-                   downloaded (default: apt-get download fetches them)
+                   downloaded (default: fetched from their GitHub releases,
+                   because the apt repository drops old versions)
 USAGE
 }
 
@@ -42,7 +43,10 @@ version=$("${here}/../version.sh")
 if [ -z "$published" ]; then
     published="${scratch}/published"
     mkdir "$published"
-    (cd "$published" && apt-get download -q slipcase-open=0.3.1-1 slipcase-desktop=0.3.2)
+    releases=https://github.com/excelano
+    (cd "$published" && curl -fsSL --remote-name-all \
+        "${releases}/slipcase-open/releases/download/v0.3.1/slipcase-open_0.3.1-1_${arch}.deb" \
+        "${releases}/slipcase-desktop/releases/download/v0.3.2/slipcase-desktop_0.3.2_${arch}.deb")
 fi
 
 old_open="${published}/slipcase-open_0.3.1-1_${arch}.deb"
