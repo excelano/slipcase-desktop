@@ -1,3 +1,13 @@
+slipcase-desktop (0.4.1) unstable; urgency=medium
+
+  * Show the document's new size after an edit is written back
+  * Show notifications, refusals and the tray menu in German
+  * Ignore an empty or relative XDG directory
+  * Ask the running instance whether a session is open
+  * Open a document again without a notification saying it is already open
+
+ -- David M. Anderson <david.anderson@excelano.com>  Wed, 30 Dec 2026 18:40:18 -0600
+
 slipcase-desktop (0.4.0) unstable; urgency=medium
 
   * Double-clicking a container opens the document inside it, and saving the
