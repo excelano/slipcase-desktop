@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use slpc::toml_edit::DocumentMut;
-use slpc::Error;
+use slpc::{Error, Malformed};
 
 use slipcase_desktop::{
     add_key, create, extract_at, rename_key, Created, Kind, Opened, Saved, Watch,
@@ -135,6 +135,8 @@ struct Report {
     /// §2.5 puts encryption and compression method outside conformance.
     unextractable: Vec<String>,
     rewritten: usize,
+    /// Saves refused because a damaged member could not be copied.
+    refused: usize,
     renamed: usize,
     replaced: usize,
     packed: usize,
@@ -168,13 +170,18 @@ impl Report {
                 println!("  the Open button cannot serve {one}");
             }
             println!(
-                "{} of those the card refused before anything was pressed, in the same words, and \
-                 every content file it offered extracted.",
+                "{} of those the card refused before anything was pressed, in the same words. \
+                 Every other content file extracted, but for one whose damage is not in the central \
+                 directory the card reads.",
                 self.foretold
             );
             println!(
                 "{} rewritten through Repack and read back conformant, and untouched when nothing was edited.",
                 self.rewritten
+            );
+            println!(
+                "{} saves were refused over a damaged member, and left the file as it was.",
+                self.refused
             );
             println!(
                 "{} renamed a key and got the others back in the order they were written.",
@@ -298,24 +305,131 @@ fn check(c: &Case, scratch: &Path, report: &mut Report) -> Result<(), String> {
     // Only a conformant container has a content file to extract, or a flyleaf
     // worth writing back.
     if expect == "accept" {
-        if !extracts(c, &opened, scratch, report) {
-            ok = false;
-        }
-        if !rewrites(c, scratch, report) {
-            ok = false;
-        }
-        if !replaces(c, scratch, report) {
-            ok = false;
-        }
-        if !packs(c, &opened, scratch, report) {
-            ok = false;
-        }
+        let answers = match damaged(c) {
+            None => vec![
+                extracts(c, &opened, scratch, report),
+                rewrites(c, scratch, report),
+                replaces(c, scratch, report),
+                packs(c, &opened, scratch, report),
+            ],
+            Some(Damaged::Content) => vec![
+                fails_to_extract(c, &opened, scratch, report),
+                refuses_an_edit(c, scratch, report),
+                replaces(c, scratch, report),
+            ],
+            Some(Damaged::Additional) => vec![
+                extracts(c, &opened, scratch, report),
+                refuses_an_edit(c, scratch, report),
+                refuses_a_replacement(c, scratch, report),
+                packs(c, &opened, scratch, report),
+            ],
+        };
+        ok &= answers.into_iter().all(|agreed| agreed);
     }
 
     if ok {
         report.agreed += 1;
     }
     Ok(())
+}
+
+/// Which member of a conformant container has a damaged local file header.
+///
+/// Conformance is read from the central directory, so the container is sound
+/// and the member's bytes are out of reach. SPEC §3 has a rewrite preserve
+/// every member, so one that would have to copy this member is refused.
+enum Damaged {
+    Content,
+    Additional,
+}
+
+fn damaged(c: &Case) -> Option<Damaged> {
+    match c.id.as_str() {
+        "accept/content-file-local-header-invalid" => Some(Damaged::Content),
+        "accept/extra-member-local-header-invalid" => Some(Damaged::Additional),
+        _ => None,
+    }
+}
+
+/// The card cannot foretell this one: it answers from the central directory,
+/// which is whole.
+fn fails_to_extract(c: &Case, opened: &Opened, scratch: &Path, report: &mut Report) -> bool {
+    let said = match extract_into(opened, scratch) {
+        Err(Error::Malformed(why @ Malformed::NotAnArchive(_))) => {
+            report.unextractable.push(format!("{}: {why}", c.id));
+            return true;
+        }
+        Err(e) => e.to_string(),
+        Ok(_) => "it extracted".to_owned(),
+    };
+    report.disagree(
+        "the content file: a damaged one was not refused as damaged".to_owned(),
+        c,
+        &said,
+    );
+    false
+}
+
+fn refuses_an_edit(c: &Case, scratch: &Path, report: &mut Report) -> bool {
+    let Some((copy, _)) = copied(c, scratch, &c.id.replace('/', "-"), report) else {
+        return false;
+    };
+    let mut opened = Opened::open(&copy);
+    if !unedited_writes_nothing(c, &copy, &opened, report) {
+        return false;
+    }
+    let added = opened
+        .flyleaf
+        .as_mut()
+        .is_some_and(|d| add_key(d.tree_mut().as_table_mut(), ADDED, Kind::Text));
+    if !added {
+        report.disagree(
+            "the rewrite: a key could not be added".to_owned(),
+            c,
+            "add_key refused a name no case carries",
+        );
+        return false;
+    }
+    refuses(c, &opened, None, report)
+}
+
+fn refuses_a_replacement(c: &Case, scratch: &Path, report: &mut Report) -> bool {
+    let Some((copy, _)) = copied(c, scratch, &c.id.replace('/', "-"), report) else {
+        return false;
+    };
+    let file = scratch.join(REPLACEMENT);
+    if let Err(e) = std::fs::write(&file, NEW_NAME) {
+        report.disagree(
+            "the replacement: the replacement file could not be written".to_owned(),
+            c,
+            &e.to_string(),
+        );
+        return false;
+    }
+    refuses(c, &Opened::open(&copy), Some(&file), report)
+}
+
+/// Whether a save that cannot copy a damaged member is refused and leaves the
+/// container on disk as it was.
+fn refuses(c: &Case, opened: &Opened, replacing: Option<&Path>, report: &mut Report) -> bool {
+    let before = std::fs::read(&opened.path).ok();
+    let said = match opened.save(replacing, &opened.path.with_file_name("locks")) {
+        Err(Error::Malformed(Malformed::NotAnArchive(_))) => {
+            if before.is_some() && std::fs::read(&opened.path).ok() == before {
+                report.refused += 1;
+                return true;
+            }
+            "the save was refused and the file changed".to_owned()
+        }
+        Err(e) => e.to_string(),
+        Ok(_) => "the save was not refused".to_owned(),
+    };
+    report.disagree(
+        "the refusal: a member that cannot be copied has to stop the save".to_owned(),
+        c,
+        &said,
+    );
+    false
 }
 
 /// Whether a content file can be packed into a container of its own.

@@ -74,7 +74,7 @@ verdict, whether a flyleaf tree and a content card are shown, extraction at the
 declared length, the pre-flight answer against what extraction then does, a full
 rewrite round trip with key order preserved, a rename, a content file replacement
 under two names, and every content file packed into a container of its own and read
-back.
+back. A container with a damaged member has to refuse the save and stay as it was.
 
 > [!WARNING]
 > Do NOT submit slipcase-desktop, or a copy of it under another name, to the Mac App Store. Apple's
