@@ -12,10 +12,10 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.4.1"
+version = "0.4.2"
 
 [locales]
 [locales.de-de]
-whats-new = "Benachrichtigungen, Meldungen und das Menü im Infobereich erscheinen jetzt auf Deutsch, wenn Windows auf Deutsch eingestellt ist. Das Fenster zeigt nach dem Speichern die neue Größe eines Dokuments. Beim Öffnen eines bereits geöffneten Dokuments erscheint keine Benachrichtigung mehr."
+whats-new = "Nach einem Update läuft nicht mehr die vorherige Version von Slipcase weiter."
 [locales.en-us]
-whats-new = "Notifications, messages and the tray menu now appear in German where Windows is set to German. The window shows a document's new size after you save it. Opening a document that is already open no longer shows a notification."
+whats-new = "After an update, Slipcase no longer keeps running the previous version."
