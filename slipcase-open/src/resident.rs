@@ -164,10 +164,63 @@ impl Resident {
         self.holds_for = None;
     }
 
+    /// Remove the sessions left behind that have nothing to say.
+    ///
+    /// DESIGN §6.3: a recovered content file matching its container means nothing was
+    /// lost, so clean up and say nothing.
+    ///
+    /// A session that is open and not yet edited reads as unchanged, so the ones
+    /// this instance is holding are left alone: removing one would delete a
+    /// directory out from under a running editor.
+    ///
+    /// # Errors
+    ///
+    /// Where the session root cannot be read. A session that will not go is left
+    /// rather than reported: it is debris, the next sweep will try again, and
+    /// failing a launch over it would be the tail wagging the dog.
+    pub fn sweep(&self) -> io::Result<usize> {
+        let mut removed = 0;
+        for s in self.left_behind()? {
+            // `is_quiet` and not `!needs_a_person`: an edit that never landed
+            // takes neither course, and the negation would sweep it.
+            if recover::state(&s).is_quiet() && s.remove().is_ok() {
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
+    /// The sessions on disk that this instance is not holding.
+    fn left_behind(&self) -> io::Result<Vec<Session>> {
+        let held = self.held_directories();
+        let mut left = session::scan(&self.root)?;
+        left.retain(|s| !held.contains(&s.dir()));
+        Ok(left)
+    }
+
+    /// Go on holding these sessions, which another instance opened.
+    ///
+    /// One whose container moved under an edit is left for the question that
+    /// asks about it, and one that cannot be watched for the next open.
+    pub fn adopt(&mut self, ids: &[String]) {
+        for id in ids {
+            let Ok(session) = session::find(&self.root, id) else {
+                continue;
+            };
+            if recover::state(&session).course() == recover::Course::Ask {
+                continue;
+            }
+            let container = session.record().container.clone();
+            if let Ok(opened) = flow::adopt(session) {
+                let _ = self.sessions.insert(&container, opened);
+            }
+        }
+    }
+
     /// Put back every edit a stopped instance left whose container has not
     /// moved. A question is left for the open that needs it answered.
     pub fn put_back_what_was_left(&mut self, outside: &Outside<'_>) {
-        let Ok(left) = session::scan(&self.root) else {
+        let Ok(left) = self.left_behind() else {
             return;
         };
         for session in left {
@@ -951,35 +1004,6 @@ fn refuse(voice: Voice, outside: &Outside<'_>, why: String) -> Response {
     Response::Err(why)
 }
 
-/// Remove the sessions left behind that have nothing to say.
-///
-/// DESIGN §6.3: a recovered content file matching its container means nothing was
-/// lost, so clean up and say nothing.
-///
-/// **For an instance that holds the front door and has opened nothing yet.** A
-/// session that is open and not yet edited reads as unchanged, so a sweep any
-/// later would delete a directory out from under a running editor.
-///
-/// # Errors
-///
-/// Where the session root cannot be read. A session that will not go is left
-/// rather than reported: it is debris, the next sweep will try again, and
-/// failing a launch over it would be the tail wagging the dog.
-pub fn sweep(root: &Path) -> io::Result<usize> {
-    let mut removed = 0;
-    for s in session::scan(root)? {
-        // `is_quiet` and not `!needs_a_person`: an edit that never landed now
-        // takes neither course, and the negation would have swept it.
-        if !recover::state(&s).is_quiet() {
-            continue;
-        }
-        if s.remove().is_ok() {
-            removed += 1;
-        }
-    }
-    Ok(removed)
-}
-
 /// Hold the sessions and serve the front door until nothing is left.
 ///
 /// # Errors
@@ -1092,7 +1116,7 @@ pub fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{sweep, Resident};
+    use super::Resident;
     use crate::ipc::{Request, Response, Voice};
     use crate::outside::Outside;
     use crate::platform::testing::Recording;
@@ -1921,7 +1945,7 @@ mod tests {
         let edited = a_crashed_session(&root, &b, "edited.pdf", b"an edit that never landed");
         let half_made = session::create(&root, &a, "quiet.pdf").unwrap();
 
-        assert_eq!(sweep(&root).unwrap(), 2);
+        assert_eq!(Resident::new(&root).sweep().unwrap(), 2);
         let left = session::scan(&root).unwrap();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].dir(), edited.dir());

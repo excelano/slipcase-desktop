@@ -49,6 +49,8 @@ pub mod present;
 pub mod recover;
 pub mod resident;
 pub mod session;
+#[cfg(target_os = "linux")]
+pub mod succession;
 pub mod table;
 #[cfg(test)]
 mod testing;

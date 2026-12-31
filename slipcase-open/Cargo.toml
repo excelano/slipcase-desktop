@@ -58,6 +58,9 @@ clap = { version = "4.6", features = ["derive"] }
 # guaranteed to be installed.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+# Which process is behind the front door, and asking it to go. Already in the
+# tree under `zbus`; it makes the system calls itself and links no C.
+rustix = { version = "1.1", features = ["net", "process"] }
 
 # Windows' half of DESIGN §8's file identity: one function,
 # `GetFileInformationByHandle`, for the volume serial number and file index that

@@ -254,6 +254,26 @@ pub fn open(root: &Path, container_path: &Path, outside: &Outside<'_>) -> Result
     })
 }
 
+/// Go on holding a session another instance opened.
+///
+/// Nothing is launched: its document is wherever the person left it.
+///
+/// # Errors
+///
+/// Where the content directory cannot be watched.
+pub fn adopt(session: Session) -> Result<Opened, Error> {
+    let watch =
+        Watch::on(&session.content_dir(), &session.record().content_name).map_err(Error::Watch)?;
+    Ok(Opened {
+        session,
+        watch,
+        mark: slpc::provenance::Mark::Silent,
+        saw_content_change: false,
+        // A save that landed while nobody was watching raised no event here.
+        owed: true,
+    })
+}
+
 /// What DESIGN §5.1's check makes of the content file, read out of the
 /// container rather than off disk so the answer is available before anything
 /// is written.

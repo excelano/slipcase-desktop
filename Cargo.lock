@@ -3090,6 +3090,7 @@ dependencies = [
  "crc32fast",
  "notify",
  "potext",
+ "rustix 1.1.7",
  "slpc",
  "tempfile",
  "testsupport",

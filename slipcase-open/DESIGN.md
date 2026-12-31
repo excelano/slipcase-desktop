@@ -547,6 +547,17 @@ tray is a face, and a warning raised by a process on its way out has nowhere to
 go, so an instance with an icon stands until it is dismissed. Where a terminal
 started it there is no icon, and the rule holds as written.
 
+**An open after an upgrade takes over from the instance before it.** On Linux a
+package upgrade renames the new program over the old one, and the running
+instance goes on running the old one, holding the front door until its last
+session closes, which can be logout. So the newcomer asks who is behind the
+door. Where that process's program has been replaced, it asks which sessions it
+holds, stops it, and holds them itself: the documents stay where their editors
+have them, and a save that landed in between is written back. It asks only what
+every released version answers, so it takes over from versions that know nothing
+of this. On Windows a running program cannot be replaced, so there is no such
+instance.
+
 Autostart on login is not worth three conventions and three sets of expectations
 about what may run unbidden, for a tool invoked occasionally whose fallback
 already works.

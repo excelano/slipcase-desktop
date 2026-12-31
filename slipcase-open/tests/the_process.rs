@@ -523,18 +523,31 @@ impl Paired {
         std::fs::write(dir.join("policy.toml"), text).unwrap();
     }
 
-    /// Run with these arguments until it ends or settles down to watch, and
-    /// say what it wrote to its error stream.
-    fn run(&self, args: &[&std::ffi::OsStr]) -> String {
+    fn command(&self) -> Command {
         let borrowed = self.world.run(&[]);
         let mut command = Command::new(self.world.path().join("installed/slipcase-open"));
         command
-            .args(args)
             .envs(borrowed.get_envs().filter_map(|(k, v)| Some((k, v?))))
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().unwrap();
+        command
+    }
+
+    /// What a package upgrade does: the new file is renamed over the old one,
+    /// which goes on running.
+    #[cfg(target_os = "linux")]
+    fn upgrade(&self) {
+        let installed = self.world.path().join("installed/slipcase-open");
+        let new = installed.with_extension("new");
+        install(Path::new(env!("CARGO_BIN_EXE_slipcase-open")), &new);
+        std::fs::rename(new, installed).unwrap();
+    }
+
+    /// Run with these arguments until it ends or settles down to watch, and
+    /// say what it wrote to its error stream.
+    fn run(&self, args: &[&std::ffi::OsStr]) -> String {
+        let mut child = self.command().args(args).spawn().unwrap();
         finished(&mut child, Duration::from_secs(1));
         let _ = child.kill();
         let done = child.wait_with_output().unwrap();
@@ -652,4 +665,67 @@ fn view_passes_the_path_unchanged() {
         p.run(&["view".as_ref(), c.as_os_str()]);
         assert_eq!(p.shown(), Some(ended(&c)));
     }
+}
+
+/// The defect this catches is an upgrade that does nothing until logout: the
+/// instance started before it goes on answering every double-click. The other
+/// half is what taking over from it must not lose: a document still open in an
+/// editor keeps its directory, and its next save still reaches the container.
+#[test]
+#[cfg(target_os = "linux")]
+fn an_open_after_an_upgrade_takes_over_from_the_instance_before_it() {
+    let p = Paired::new();
+    let first = p.world.container("one.txt", b"first");
+    let second = p.world.container("two.txt", b"second");
+    let open = |c: &Path| {
+        let mut child = p
+            .command()
+            .args(["open", "--report"])
+            .arg(c)
+            .spawn()
+            .unwrap();
+        assert_eq!(reported(&mut child), "ok\n");
+        child
+    };
+
+    let mut old = open(&first);
+    let held = session::scan(&p.world.sessions()).unwrap().remove(0);
+    p.upgrade();
+    let mut new = open(&second);
+
+    let stepped_down = finished(&mut old, Duration::from_secs(1));
+    let kept = held.content_path().exists();
+    let mut landed = false;
+    if kept {
+        std::fs::write(held.content_path(), b"saved after the upgrade").unwrap();
+        let deadline = Instant::now() + LONG_ENOUGH;
+        while !landed && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+            landed = content_of(&first) == b"saved after the upgrade";
+        }
+    }
+    let mut again = open(&first);
+    let handed_over = finished(&mut again, LONG_ENOUGH);
+    let sessions = session::scan(&p.world.sessions()).unwrap().len();
+    for child in [&mut old, &mut new, &mut again] {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    assert!(stepped_down, "the old instance is still answering");
+    assert!(kept, "the document was removed from under its editor");
+    assert!(
+        landed,
+        "a save after the upgrade did not reach its container"
+    );
+    assert!(handed_over, "the new instance was not reached");
+    assert_eq!(sessions, 2, "a container was opened twice");
+}
+
+#[cfg(target_os = "linux")]
+fn content_of(container: &Path) -> Vec<u8> {
+    let mut container = slpc::Container::open(container).unwrap();
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut container.content().unwrap(), &mut bytes).unwrap();
+    bytes
 }

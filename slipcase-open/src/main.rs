@@ -321,6 +321,9 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     };
     let request = Request::Open { container, voice };
 
+    #[cfg(target_os = "linux")]
+    let inherited = slipcase_open::succession::take_over(door);
+
     if let Some(response) = hand_over(door, &request)? {
         return say(&response);
     }
@@ -361,11 +364,12 @@ fn open(root: &Path, door: &Path, a: &Open) -> Fallible {
     let outside = Outside::new(&source, &Host, channel.as_ref()).saying(volume);
     report_policy(&outside);
 
-    // Before the first session, and with nothing live yet to protect. DESIGN
-    // §6.3: an unchanged leftover means nothing was lost, so it goes quietly.
-    let _ = resident::sweep(root);
-
     let mut instance = Resident::new(root);
+    #[cfg(target_os = "linux")]
+    instance.adopt(&inherited);
+    // Before the first session of its own. DESIGN §6.3: an unchanged leftover
+    // means nothing was lost, so it goes quietly.
+    let _ = instance.sweep();
     instance.put_back_what_was_left(&outside);
     let response = instance.handle(request, &outside);
 
