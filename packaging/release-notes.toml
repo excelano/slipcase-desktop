@@ -12,10 +12,14 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.4.2"
+version = "0.4.3"
 
 [locales]
 [locales.de-de]
-whats-new = "Benachrichtigungen, Meldungen und das Menü im Infobereich erscheinen jetzt auf Deutsch, wenn Windows auf Deutsch eingestellt ist. Das Fenster zeigt nach dem Speichern die neue Größe eines Dokuments. Beim Öffnen eines bereits geöffneten Dokuments erscheint keine Benachrichtigung mehr."
+whats-new = """
+Eine Wartungsversion. An Aussehen und Bedienung der App ändert sich nichts.
+"""
 [locales.en-us]
-whats-new = "Notifications, messages and the tray menu now appear in German where Windows is set to German. The window shows a document's new size after you save it. Opening a document that is already open no longer shows a notification."
+whats-new = """
+A maintenance release. Nothing changes in how the app looks or works.
+"""
