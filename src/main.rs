@@ -13,6 +13,8 @@
 // where a panic message still has somewhere to go.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod command_line;
+
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -209,6 +211,7 @@ mod last_folder {
 }
 
 fn main() -> eframe::Result {
+    command_line::answer();
     // Before anything that could put a sentence in front of somebody, which on
     // this line is the container named on the command line: a path that is not
     // a container is judged here and its verdict is read off the card.
@@ -248,7 +251,7 @@ fn main() -> eframe::Result {
     // One positional path, which is what a file manager hands an application it
     // was asked to open a document with. Nothing here is a command-line
     // interface: `slipcase` is that.
-    let opened = std::env::args_os().nth(1).map(Opened::open);
+    let opened = command_line::documents().next().map(Opened::open);
 
     let viewport = egui::ViewportBuilder::default()
         .with_app_id(APP_ID)

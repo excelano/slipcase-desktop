@@ -30,10 +30,16 @@ file manager rather than from a shell. The package registers the media type,
 the desktop entry, and the icons that make that work, so a container opens on
 a double\-click.
 .SH OPTIONS
-There are none.
+.TP
+.B \-h ", " \-\-help
+Print a summary and open no window.
+.TP
+.B \-V ", " \-\-version
+Print the version and open no window.
+.PP
 .B slipcase\-desktop
 is a window rather than a command\-line interface, and it takes one optional
-positional argument and nothing else. For a command\-line interface to the
+positional argument. For a command\-line interface to the
 container format, see
 .BR slipcase (1).
 .SH ARGUMENTS
