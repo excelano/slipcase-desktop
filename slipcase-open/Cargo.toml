@@ -38,7 +38,7 @@ toml_edit = "0.25"
 # sibling and renaming over the target, and a watcher holding the file loses its
 # handle on the first save. `notify` does that through ReadDirectoryChangesW
 # and inotify, but only if set up that way deliberately.
-notify = { version = "8", default-features = false }
+notify = { version = "8.2.2", default-features = false }
 # Recovery compares the extracted content file against the CRC-32 the container
 # already records for it (DESIGN §6.3). Already compiled in the tree under
 # `zip`, so this is a manifest line rather than a dependency. It answers whether
