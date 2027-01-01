@@ -1,3 +1,9 @@
+slipcase-desktop (0.4.3) unstable; urgency=medium
+
+  * --help and --version answer on the command line
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 01 Jan 2027 13:38:09 -0600
+
 slipcase-desktop (0.4.2) unstable; urgency=medium
 
   * Take over from an instance an upgrade has replaced
